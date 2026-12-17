@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>单词乐园 · 小游戏合集</title>
+<style>
+  :root{
+    --bg:#070b14;
+    --bg2:#0b1222;
+    --card:#0f1728;
+    --card2:#141d33;
+    --line:rgba(120,150,255,.14);
+    --line-strong:rgba(120,150,255,.28);
+    --text:#e8ecf8;
+    --muted:#8b9bc4;
+    --cyan:#35e0c0;
+    --blue:#5b8cff;
+    --gold:#ffd76b;
+    --red:#ff5f6d;
+    --radius:20px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{min-height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+    padding-bottom:120px;
+    position:relative;
+  }
+  /* 背景光斑 */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-2;
+    background:
+      radial-gradient(720px 520px at 12% -6%, rgba(91,140,255,.22), transparent 60%),
+      radial-gradient(640px 480px at 92% 4%, rgba(53,224,192,.16), transparent 62%),
+      radial-gradient(720px 620px at 50% 108%, rgba(255,215,107,.10), transparent 60%),
+      linear-gradient(180deg,#070b14,#080d18 60%,#06090f);
+  }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+    background-image:
+      linear-gradient(rgba(120,150,255,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(120,150,255,.045) 1px, transparent 1px);
+    background-size:46px 46px;
+    -webkit-mask-image:radial-gradient(circle at 50% 20%, #000, transparent 78%);
+            mask-image:radial-gradient(circle at 50% 20%, #000, transparent 78%);
+  }
+
+  /* ============ 顶栏 ============ */
+  .topbar{
+    max-width:1120px;margin:0 auto;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:22px 24px 6px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand .logo{
+    width:42px;height:42px;border-radius:13px;
+    display:flex;align-items:center;justify-content:center;font-size:22px;
+    background:linear-gradient(145deg,var(--blue),var(--cyan));
+    box-shadow:0 8px 24px rgba(53,224,192,.28), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .brand .bn{font-size:18px;font-weight:900;letter-spacing:.5px;}
+  .brand .bs{font-size:11px;color:var(--muted);letter-spacing:2px;margin-top:2px;}
+  .topbar .tag{
+    font-size:12px;color:var(--muted);border:1px solid var(--line);
+    padding:7px 14px;border-radius:99px;background:rgba(15,23,40,.6);
+  }
+
+  /* ============ 主容器 ============ */
+  main{max-width:1120px;margin:0 auto;padding:0 24px;}
+
+  /* ============ Hero ============ */
+  .hero{padding:44px 4px 30px;text-align:center;}
+  .hero h1{
+    font-size:clamp(34px,6vw,60px);font-weight:900;letter-spacing:2px;line-height:1.12;
+    background:linear-gradient(115deg,#8fb0ff,#7af0d0 48%,#ffd76b);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 8px 30px rgba(91,140,255,.25));
+  }
+  .hero p{margin-top:16px;font-size:clamp(13px,1.6vw,16px);color:var(--muted);letter-spacing:1px;}
+  .hero .pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px;}
+  .hero .pill{
+    font-size:12px;color:#c3d0f5;background:rgba(15,23,40,.7);
+    border:1px solid var(--line);padding:7px 15px;border-radius:99px;
+  }
+  .hero .pill b{color:var(--cyan);font-weight:800;}
+
+  /* ============ 区块标题 ============ */
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin:34px 4px 18px;}
+  .sec-head h2{font-size:20px;font-weight:800;letter-spacing:.5px;}
+  .sec-head .line{flex:1;height:1px;background:linear-gradient(90deg,var(--line-strong),transparent);}
+  .sec-head .hint{font-size:12px;color:var(--muted);}
+
+  /* ============ 游戏卡片 ============ */
+  .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;}
+  .game-card{
+    position:relative;overflow:hidden;
+    border-radius:var(--radius);padding:26px;
+    background:linear-gradient(165deg,rgba(24,34,58,.92),rgba(12,18,32,.96));
+    border:1px solid var(--line);
+    cursor:pointer;transition:transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+    display:flex;flex-direction:column;gap:16px;min-height:230px;
+    text-decoration:none;color:inherit;
+  }
+  .game-card::before{
+    content:"";position:absolute;inset:0;opacity:0;transition:opacity .25s;
+    background:radial-gradient(420px 260px at var(--mx,70%) var(--my,0%), rgba(255,255,255,.10), transparent 60%);
+    pointer-events:none;
+  }
+  .game-card:hover{transform:translateY(-5px);border-color:var(--line-strong);box-shadow:0 22px 50px rgba(0,0,0,.45);}
+  .game-card:hover::before{opacity:1;}
+  .game-card:active{transform:translateY(-2px) scale(.995);}
+  .gc-top{display:flex;align-items:center;gap:16px;}
+  .gc-icon{
+    width:66px;height:66px;border-radius:18px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;font-size:34px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .gc-icon.blue{background:linear-gradient(150deg,#3b6cff,#22d3ee);}
+  .gc-icon.green{background:linear-gradient(150deg,#22c55e,#a3e635);}
+  .gc-title{font-size:20px;font-weight:900;letter-spacing:.5px;margin-bottom:6px;}
+  .gc-sub{font-size:12px;color:var(--muted);letter-spacing:.5px;}
+  .gc-desc{font-size:13px;color:#aebadb;line-height:1.7;flex:1;}
+  .gc-tags{display:flex;gap:8px;flex-wrap:wrap;}
+  .gc-tag{font-size:11px;color:#c3d0f5;background:rgba(91,140,255,.14);border:1px solid rgba(91,140,255,.28);padding:4px 11px;border-radius:99px;}
+  .gc-tag.g{color:#a9f7dd;background:rgba(53,224,192,.12);border-color:rgba(53,224,192,.3);}
+  .gc-play{display:flex;align-items:center;justify-content:space-between;margin-top:2px;}
+  .gc-play .play-btn{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:14px;font-weight:800;color:#07131a;
+    background:linear-gradient(120deg,#7af0d0,#5b8cff);
+    padding:11px 22px;border-radius:99px;border:none;
+    box-shadow:0 10px 26px rgba(91,140,255,.35);
+  }
+  .gc-card-arrow{font-size:20px;color:var(--muted);}
+
+  /* ============ 单词本卡片 ============ */
+  .wb-card{
+    margin-top:8px;border-radius:var(--radius);padding:28px;
+    background:linear-gradient(160deg,rgba(24,34,58,.92),rgba(12,18,32,.96));
+    border:1px solid var(--line);
+    display:flex;align-items:center;gap:28px;flex-wrap:wrap;
+    cursor:pointer;transition:transform .22s,border-color .22s,box-shadow .22s;
+  }
+  .wb-card:hover{transform:translateY(-4px);border-color:var(--line-strong);box-shadow:0 22px 50px rgba(0,0,0,.4);}
+  .wb-left{display:flex;align-items:center;gap:18px;flex:1;min-width:260px;}
+  .wb-ico{
+    width:64px;height:64px;border-radius:18px;flex:0 0 auto;font-size:32px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(150deg,#ffd76b,#ff9f43);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .wb-left h3{font-size:19px;font-weight:900;margin-bottom:6px;}
+  .wb-left p{font-size:12px;color:var(--muted);line-height:1.6;}
+  .wb-stats{display:flex;gap:26px;}
+  .wb-stat{text-align:center;}
+  .wb-stat .num{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;}
+  .wb-stat .num.green{color:var(--cyan);}
+  .wb-stat .num.gold{color:var(--gold);}
+  .wb-stat .lb{font-size:12px;color:var(--muted);margin-top:4px;}
+  .wb-ring{position:relative;width:74px;height:74px;flex:0 0 auto;}
+  .wb-ring svg{transform:rotate(-90deg);}
+  .wb-ring .pct{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:15px;font-weight:900;color:var(--cyan);
+  }
+  .wb-open{
+    font-size:14px;font-weight:800;color:#07131a;
+    background:linear-gradient(120deg,#ffd76b,#ff9f43);
+    padding:12px 24px;border-radius:99px;border:none;white-space:nowrap;
+    box-shadow:0 10px 26px rgba(255,159,67,.3);
+  }
+
+  /* ============ 单词本弹层 ============ */
+  .modal{
+    position:fixed;inset:0;z-index:60;display:none;
+    align-items:center;justify-content:center;padding:18px;
+    background:rgba(4,7,14,.78);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  }
+  .modal.show{display:flex;animation:fadeIn .18s ease;}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .wb-panel{
+    width:100%;max-width:860px;max-height:86vh;
+    background:linear-gradient(170deg,#101a2e,#0a1120);
+    border:1px solid var(--line-strong);border-radius:24px;
+    display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 40px 100px rgba(0,0,0,.6);
+    animation:pop .22s cubic-bezier(.2,.9,.3,1.2);
+  }
+  @keyframes pop{from{transform:scale(.96) translateY(10px);opacity:0}to{transform:none;opacity:1}}
+  .wb-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:22px 26px 14px;
+  }
+  .wb-head h3{font-size:20px;font-weight:900;display:flex;align-items:center;gap:10px;}
+  .wb-head h3 .em{font-size:24px;}
+  .wb-close{
+    width:38px;height:38px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(15,23,40,.7);color:var(--muted);font-size:18px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;transition:.15s;
+  }
+  .wb-close:hover{color:#fff;border-color:var(--line-strong);background:rgba(255,95,109,.2);}
+
+  .wb-tabs{display:flex;gap:10px;padding:0 26px 14px;}
+  .wb-tab{
+    flex:1;padding:12px 16px;border-radius:14px;cursor:pointer;
+    background:rgba(15,23,40,.7);border:1px solid var(--line);
+    color:var(--muted);font-size:14px;font-weight:800;font-family:inherit;
+    display:flex;align-items:center;justify-content:center;gap:8px;transition:.18s;
+  }
+  .wb-tab .cnt{
+    font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;
+    background:rgba(255,255,255,.08);
+  }
+  .wb-tab.active{
+    color:#07131a;background:linear-gradient(120deg,#7af0d0,#5b8cff);border-color:transparent;
+    box-shadow:0 8px 22px rgba(91,140,255,.3);
+  }
+  .wb-tab.active .cnt{background:rgba(0,0,0,.18);color:#07131a;}
+
+  .wb-toolbar{padding:0 26px 12px;display:flex;gap:10px;}
+  .wb-search{
+    flex:1;position:relative;display:flex;align-items:center;
+  }
+  .wb-search .mag{position:absolute;left:14px;font-size:15px;color:var(--muted);}
+  .wb-search input{
+    width:100%;padding:12px 14px 12px 40px;border-radius:12px;
+    background:rgba(8,13,24,.8);border:1px solid var(--line);color:var(--text);
+    font-size:14px;font-family:inherit;outline:none;transition:.15s;
+  }
+  .wb-search input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(53,224,192,.12);}
+  .wb-addbtn{
+    padding:0 18px;border-radius:12px;border:none;cursor:pointer;white-space:nowrap;
+    font-size:14px;font-weight:800;font-family:inherit;color:#07131a;
+    background:linear-gradient(120deg,#ffd76b,#ff9f43);
+  }
+
+  /* 添加表单 */
+  .wb-addform{
+    display:none;gap:10px;padding:0 26px 14px;flex-wrap:wrap;
+  }
+  .wb-addform.show{display:flex;animation:fadeIn .18s;}
+  .wb-addform input{
+    flex:1;min-width:130px;padding:11px 14px;border-radius:11px;
+    background:rgba(8,13,24,.8);border:1px solid var(--line);color:var(--text);
+    font-size:14px;font-family:inherit;outline:none;
+  }
+  .wb-addform input:focus{border-color:var(--cyan);}
+  .wb-addform .ok{
+    padding:0 22px;border-radius:11px;border:none;cursor:pointer;
+    font-size:14px;font-weight:800;font-family:inherit;color:#07131a;
+    background:linear-gradient(120deg,#7af0d0,#5b8cff);
+  }
+
+  .wb-list{
+    flex:1;overflow-y:auto;padding:6px 18px 22px;min-height:180px;
+  }
+  .wb-list::-webkit-scrollbar{width:8px;}
+  .wb-list::-webkit-scrollbar-thumb{background:rgba(120,150,255,.25);border-radius:99px;}
+  .word-row{
+    display:flex;align-items:center;gap:14px;
+    padding:13px 16px;border-radius:13px;margin:6px 0;
+    background:rgba(15,23,40,.6);border:1px solid transparent;transition:.15s;
+  }
+  .word-row:hover{background:rgba(24,34,58,.85);border-color:var(--line);}
+  .word-row .w-en{font-size:16px;font-weight:800;min-width:120px;color:#dfe8ff;}
+  .word-row .w-cn{font-size:13px;color:var(--muted);flex:1;}
+  .word-row .w-act{
+    padding:8px 16px;border-radius:99px;border:1px solid var(--line-strong);
+    background:transparent;color:var(--cyan);font-size:13px;font-weight:800;
+    font-family:inherit;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .word-row .w-act:hover{background:rgba(53,224,192,.16);}
+  .word-row.learned .w-act{color:var(--gold);border-color:rgba(255,215,107,.35);}
+  .word-row.learned .w-act:hover{background:rgba(255,215,107,.14);}
+  .empty{
+    text-align:center;color:var(--muted);font-size:14px;padding:50px 20px;line-height:1.8;
+  }
+  .empty .big{font-size:36px;display:block;margin-bottom:12px;opacity:.7;}
+
+  /* ============ 音乐播放器 ============ */
+  .player{
+    position:fixed;left:0;right:0;bottom:0;z-index:50;
+    background:rgba(9,14,26,.9);
+    -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+    border-top:1px solid var(--line);
+    box-shadow:0 -12px 40px rgba(0,0,0,.4);
+  }
+  .player-inner{
+    max-width:1120px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:16px;
+  }
+  .pl-cover{
+    width:48px;height:48px;border-radius:13px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;font-size:22px;
+    background:linear-gradient(150deg,#5b8cff,#7af0d0);color:#07131a;
+    box-shadow:0 6px 18px rgba(91,140,255,.3);
+  }
+  .pl-cover.playing{animation:spin 6s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .pl-info{flex:1;min-width:0;}
+  .pl-title{
+    font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    color:#dfe8ff;margin-bottom:7px;
+  }
+  .pl-title .muted{color:var(--muted);font-weight:600;font-size:12px;}
+  .pl-bar-row{display:flex;align-items:center;gap:10px;}
+  .pl-time{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:34px;text-align:center;}
+  input[type=range].pl-seek{
+    -webkit-appearance:none;appearance:none;flex:1;height:4px;border-radius:99px;
+    background:rgba(120,150,255,.2);outline:none;cursor:pointer;
+  }
+  input[type=range].pl-seek::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:13px;height:13px;border-radius:50%;
+    background:var(--cyan);box-shadow:0 0 8px rgba(53,224,192,.7);cursor:pointer;
+  }
+  input[type=range].pl-seek::-moz-range-thumb{
+    width:13px;height:13px;border:none;border-radius:50%;background:var(--cyan);cursor:pointer;
+  }
+  .pl-ctrl{display:flex;align-items:center;gap:6px;flex:0 0 auto;}
+  .pl-btn{
+    width:34px;height:34px;border-radius:50%;border:1px solid var(--line);
+    background:rgba(15,23,40,.7);color:#c3d0f5;font-size:14px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;transition:.15s;
+  }
+  .pl-btn:hover{border-color:var(--line-strong);color:#fff;}
+  .pl-btn.main{
+    width:44px;height:44px;font-size:16px;border:none;color:#07131a;
+    background:linear-gradient(120deg,#7af0d0,#5b8cff);
+    box-shadow:0 6px 20px rgba(91,140,255,.4);
+  }
+  .pl-btn.main:hover{filter:brightness(1.08);}
+  .pl-vol{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+  .pl-vol .vic{font-size:15px;cursor:pointer;color:var(--muted);}
+  input[type=range].pl-vrange{
+    -webkit-appearance:none;appearance:none;width:80px;height:4px;border-radius:99px;
+    background:rgba(120,150,255,.2);outline:none;cursor:pointer;
+  }
+  input[type=range].pl-vrange::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:11px;height:11px;border-radius:50%;
+    background:var(--blue);cursor:pointer;
+  }
+  input[type=range].pl-vrange::-moz-range-thumb{width:11px;height:11px;border:none;border-radius:50%;background:var(--blue);cursor:pointer;}
+  .pl-import{
+    flex:0 0 auto;display:flex;align-items:center;gap:7px;cursor:pointer;
+    padding:10px 16px;border-radius:99px;font-size:13px;font-weight:800;
+    color:#07131a;background:linear-gradient(120deg,#ffd76b,#ff9f43);
+    white-space:nowrap;border:none;font-family:inherit;
+  }
+  .pl-import:hover{filter:brightness(1.06);}
+  /* 播放列表抽屉 */
+  .pl-listbox{
+    max-width:1120px;margin:0 auto;display:none;
+    padding:0 20px 10px;max-height:220px;overflow-y:auto;
+  }
+  .pl-listbox.show{display:block;animation:fadeIn .18s;}
+  .pl-item{
+    display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:10px;
+    font-size:13px;color:#c3d0f5;cursor:pointer;
+  }
+  .pl-item:hover{background:rgba(24,34,58,.8);}
+  .pl-item.active{background:rgba(91,140,255,.16);color:#fff;}
+  .pl-item .idx{width:20px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .pl-item .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pl-empty{color:var(--muted);font-size:13px;padding:14px;text-align:center;}
+  .pl-divider{height:1px;background:var(--line);margin:2px 20px;}
+
+  /* ============ 选词弹层 ============ */
+  .setup-panel{
+    width:100%;max-width:620px;max-height:88vh;
+    background:linear-gradient(170deg,#101a2e,#0a1120);
+    border:1px solid var(--line-strong);border-radius:24px;
+    display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 40px 100px rgba(0,0,0,.6);
+    animation:pop .22s cubic-bezier(.2,.9,.3,1.2);
+  }
+  .setup-head{display:flex;align-items:center;justify-content:space-between;padding:22px 24px 6px;}
+  .setup-head h3{font-size:19px;font-weight:900;}
+  .setup-sub{padding:0 24px 14px;font-size:12px;color:var(--muted);line-height:1.6;}
+  .setup-sub b{color:var(--cyan);}
+  .setup-modes{display:flex;gap:10px;padding:0 24px 14px;}
+  .setup-mode{
+    flex:1;padding:12px;border-radius:13px;cursor:pointer;font-family:inherit;
+    font-size:14px;font-weight:800;color:var(--muted);
+    background:rgba(15,23,40,.7);border:1px solid var(--line);transition:.15s;
+  }
+  .setup-mode.active{color:#07131a;background:linear-gradient(120deg,#7af0d0,#5b8cff);border-color:transparent;}
+  .setup-body{padding:0 24px 8px;overflow-y:auto;flex:1;min-height:150px;}
+  .setup-body::-webkit-scrollbar{width:8px;}
+  .setup-body::-webkit-scrollbar-thumb{background:rgba(120,150,255,.25);border-radius:99px;}
+  .rand-view{display:flex;flex-direction:column;gap:16px;padding:8px 2px;}
+  .rand-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .rand-row label{font-size:14px;color:#c3d0f5;}
+  .rand-input{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:rgba(8,13,24,.8);}
+  .rand-input button{width:40px;height:44px;border:none;background:rgba(91,140,255,.18);color:#dfe8ff;font-size:20px;cursor:pointer;font-weight:800;}
+  .rand-input button:hover{background:rgba(91,140,255,.32);}
+  .rand-input input{width:70px;height:44px;border:none;background:transparent;color:#fff;text-align:center;font-size:17px;font-weight:800;outline:none;font-family:inherit;}
+  .rand-tip{font-size:12px;color:var(--muted);line-height:1.8;}
+  .custom-tools{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+  .custom-tools .sel-count{font-size:12px;color:var(--cyan);font-weight:800;}
+  .mini-btn{padding:6px 12px;border-radius:9px;border:1px solid var(--line-strong);background:transparent;color:#c3d0f5;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;}
+  .mini-btn:hover{background:rgba(91,140,255,.16);}
+  .custom-search{flex:1;min-width:120px;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(8,13,24,.8);color:#fff;font-size:13px;outline:none;font-family:inherit;}
+  .custom-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;}
+  .custom-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:11px;background:rgba(15,23,40,.6);border:1px solid transparent;cursor:pointer;transition:.13s;}
+  .custom-item:hover{background:rgba(24,34,58,.85);}
+  .custom-item.checked{border-color:rgba(53,224,192,.5);background:rgba(53,224,192,.1);}
+  .custom-item .ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--line-strong);flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:12px;color:#07131a;font-weight:900;}
+  .custom-item.checked .ck{background:var(--cyan);border-color:var(--cyan);}
+  .custom-item .ci-en{font-size:15px;font-weight:800;color:#dfe8ff;min-width:100px;}
+  .custom-item .ci-cn{font-size:12px;color:var(--muted);}
+  .setup-foot{display:flex;gap:12px;padding:16px 24px 20px;border-top:1px solid var(--line);}
+  .setup-foot .cancel{flex:0 0 auto;padding:13px 22px;border-radius:12px;border:1px solid var(--line);background:transparent;color:#c3d0f5;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;}
+  .setup-foot .go{flex:1;padding:13px 22px;border-radius:12px;border:none;color:#07131a;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit;background:linear-gradient(120deg,#7af0d0,#5b8cff);box-shadow:0 10px 26px rgba(91,140,255,.35);}
+  .setup-foot .go:hover{filter:brightness(1.05);}
+  .setup-block{padding:30px 24px 10px;text-align:center;}
+  .setup-block .em{font-size:44px;margin-bottom:14px;}
+  .setup-block h4{font-size:17px;font-weight:900;margin-bottom:10px;}
+  .setup-block p{font-size:13px;color:var(--muted);line-height:1.9;margin-bottom:18px;}
+
+  /* ============ 游戏内嵌浮层 ============ */
+  .game-overlay{
+    position:fixed;left:0;right:0;top:0;bottom:73px;z-index:45;
+    display:none;background:#06090f;
+  }
+  .game-overlay.show{display:block;}
+  .gf-bar{
+    height:44px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px;background:#0b1120;border-bottom:1px solid var(--line);
+    color:#c3d0f5;font-size:14px;font-weight:800;
+  }
+  .gf-bar .gf-name{display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  .gf-close{
+    padding:7px 16px;border-radius:9px;border:1px solid rgba(255,95,109,.4);
+    background:rgba(255,95,109,.15);color:#ffb3ae;font-size:13px;font-weight:800;
+    cursor:pointer;font-family:inherit;white-space:nowrap;
+  }
+  .gf-close:hover{background:rgba(255,95,109,.28);}
+  .game-overlay iframe{display:block;width:100%;height:calc(100% - 44px);border:none;background:#06090f;}
+
+  /* toast */
+  .toast{
+    position:fixed;left:50%;top:26px;transform:translate(-50%,-12px);
+    background:rgba(15,23,40,.96);border:1px solid var(--line-strong);
+    color:#dfe8ff;font-size:13px;font-weight:700;padding:10px 20px;border-radius:99px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:200;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  .toast.good{color:#8affd5;border-color:rgba(53,224,192,.5);}
+  .toast.warn{color:#ffb3ae;border-color:rgba(255,95,109,.5);}
+
+  @media (max-width:720px){
+    .topbar{padding:16px 16px 4px;}
+    .topbar .tag{display:none;}
+    main{padding:0 16px;}
+    .hero{padding:30px 2px 20px;}
+    .wb-card{padding:20px;gap:18px;}
+    .wb-stats{gap:18px;}
+    .wb-open{width:100%;}
+    .pl-vol{display:none;}
+    .player-inner{gap:10px;padding:10px 12px;}
+    .pl-import span{display:none;}
+    .pl-import{padding:10px 12px;}
+    .wb-panel{max-height:90vh;}
+    .wb-head{padding:18px 18px 12px;}
+    .wb-tabs{padding:0 18px 12px;}
+    .wb-toolbar,.wb-addform{padding-left:18px;padding-right:18px;}
+    .wb-list{padding:6px 10px 18px;}
+    .word-row .w-en{min-width:90px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 顶栏 ============ -->
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">🎯</div>
+    <div>
+      <div class="bn">单词乐园</div>
+      <div class="bs">WORD ZONE</div>
+    </div>
+  </div>
+  <div class="tag">小游戏合集 · 背单词也能很好玩</div>
+</header>
+
+<main>
+  <!-- ============ Hero ============ -->
+  <section class="hero">
+    <h1>玩着学，背着记</h1>
+    <p>两款单词小游戏 + 专属单词本 + 背景音乐，一站式开启你的单词之旅</p>
+    <div class="pills">
+      <span class="pill">🎮 <b>2</b> 款互动游戏</span>
+      <span class="pill">📖 已收录 <b id="pillTotal">0</b> 个单词</span>
+      <span class="pill">🎧 本地音乐随心放</span>
+    </div>
+  </section>
+
+  <!-- ============ 游戏合集 ============ -->
+  <div class="sec-head">
+    <h2>🎮 游戏合集</h2>
+    <div class="line"></div>
+    <span class="hint">选一个开始挑战</span>
+  </div>
+
+  <section class="games">
+    <a class="game-card" href="单词抓逃战.html" data-game="chase" data-name="单词抓逃战" data-file="单词抓逃战.html">
+      <div class="gc-top">
+        <div class="gc-icon blue">🏃</div>
+        <div>
+          <div class="gc-title">单词抓逃战</div>
+          <div class="gc-sub">俯视追逐 · 双人同屏</div>
+        </div>
+      </div>
+      <div class="gc-desc">抓捕者与逃跑者的追逐对决，靠近后同时手打单词，谁先拼对谁先动。考验反应，也考验词汇。</div>
+      <div class="gc-tags">
+        <span class="gc-tag">双人对战</span>
+        <span class="gc-tag">同屏互动</span>
+        <span class="gc-tag g">限时 90 秒</span>
+      </div>
+      <div class="gc-play">
+        <span class="play-btn">▶ 开始对战</span>
+        <span class="gc-card-arrow">→</span>
+      </div>
+    </a>
+
+    <a class="game-card" href="dual-word-game.html" data-game="dual" data-name="小恐龙单词闯关" data-file="dual-word-game.html">
+      <div class="gc-top">
+        <div class="gc-icon green">🦖</div>
+        <div>
+          <div class="gc-title">小恐龙单词闯关</div>
+          <div class="gc-sub">双人分屏 · 跳跃答题</div>
+        </div>
+      </div>
+      <div class="gc-desc">双人分屏跑酷，躲避障碍与收集金币，撞到障碍就用单词题复活。谁跑得更远、得分更高？</div>
+      <div class="gc-tags">
+        <span class="gc-tag">双人分屏</span>
+        <span class="gc-tag">跑酷答题</span>
+        <span class="gc-tag g">无限挑战</span>
+      </div>
+      <div class="gc-play">
+        <span class="play-btn">▶ 开始闯关</span>
+        <span class="gc-card-arrow">→</span>
+      </div>
+    </a>
+  </section>
+
+  <!-- ============ 单词本 ============ -->
+  <div class="sec-head">
+    <h2>📖 我的单词本</h2>
+    <div class="line"></div>
+    <span class="hint">边玩边积累</span>
+  </div>
+
+  <section class="wb-card" id="wbCard">
+    <div class="wb-left">
+      <div class="wb-ico">📚</div>
+      <div>
+        <h3>我的单词本</h3>
+        <p>把单词分成「未背」和「已背」，随时添加、搜索、标记学习进度</p>
+      </div>
+    </div>
+    <div class="wb-stats">
+      <div class="wb-stat"><div class="num gold" id="statUnlearned">0</div><div class="lb">未背单词</div></div>
+      <div class="wb-stat"><div class="num green" id="statLearned">0</div><div class="lb">已背单词</div></div>
+    </div>
+    <div class="wb-ring">
+      <svg width="74" height="74">
+        <circle cx="37" cy="37" r="31" fill="none" stroke="rgba(120,150,255,.16)" stroke-width="7"/>
+        <circle id="ringFill" cx="37" cy="37" r="31" fill="none" stroke="#35e0c0" stroke-width="7"
+                stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="194.8"
+                style="transition:stroke-dashoffset .5s ease"/>
+      </svg>
+      <div class="pct" id="ringPct">0%</div>
+    </div>
+    <button class="wb-open" id="wbOpenBtn">打开单词本 →</button>
+  </section>
+</main>
+
+<!-- ============ 音乐播放器 ============ -->
+<div class="player">
+  <div class="pl-listbox" id="plListbox"></div>
+  <div class="pl-divider"></div>
+  <div class="player-inner">
+    <div class="pl-cover" id="plCover">♪</div>
+    <div class="pl-info">
+      <div class="pl-title" id="plTitle">未加载音乐 <span class="muted">· 点击右侧导入</span></div>
+      <div class="pl-bar-row">
+        <span class="pl-time" id="plCur">0:00</span>
+        <input type="range" class="pl-seek" id="plSeek" min="0" max="100" value="0" step="0.1">
+        <span class="pl-time" id="plDur">0:00</span>
+      </div>
+    </div>
+    <div class="pl-ctrl">
+      <button class="pl-btn" id="plPrev" title="上一首">⏮</button>
+      <button class="pl-btn main" id="plPlay" title="播放/暂停">▶</button>
+      <button class="pl-btn" id="plNext" title="下一首">⏭</button>
+      <button class="pl-btn" id="plListBtn" title="播放列表">☰</button>
+    </div>
+    <div class="pl-vol">
+      <span class="vic" id="plVolIcon">🔊</span>
+      <input type="range" class="pl-vrange" id="plVol" min="0" max="100" value="70">
+    </div>
+    <label class="pl-import">
+      📁 <span>导入音乐</span>
+      <input type="file" id="plFile" accept="audio/*" multiple hidden>
+    </label>
+  </div>
+</div>
+
+<!-- ============ 单词本弹层 ============ -->
+<div class="modal" id="wbModal">
+  <div class="wb-panel">
+    <div class="wb-head">
+      <h3><span class="em">📖</span>我的单词本</h3>
+      <button class="wb-close" id="wbClose">✕</button>
+    </div>
+    <div class="wb-tabs">
+      <button class="wb-tab active" data-tab="unlearned">未背单词 <span class="cnt" id="tabCntUnlearned">0</span></button>
+      <button class="wb-tab" data-tab="learned">已背单词 <span class="cnt" id="tabCntLearned">0</span></button>
+    </div>
+    <div class="wb-toolbar">
+      <div class="wb-search">
+        <span class="mag">🔍</span>
+        <input type="text" id="wbSearch" placeholder="搜索单词（英文或中文）">
+      </div>
+      <button class="wb-addbtn" id="wbAddToggle">＋ 添加</button>
+    </div>
+    <div class="wb-addform" id="wbAddForm">
+      <input type="text" id="wbAddEn" placeholder="英文，如 apple" autocomplete="off">
+      <input type="text" id="wbAddCn" placeholder="中文，如 苹果" autocomplete="off">
+      <button class="ok" id="wbAddOk">确认添加</button>
+    </div>
+    <div class="wb-list" id="wbList"></div>
+  </div>
+</div>
+
+<!-- ============ 选词弹层 ============ -->
+<div class="modal" id="setupModal">
+  <div class="setup-panel">
+    <div class="setup-head">
+      <h3 id="setupTitle">选择今天考察的单词</h3>
+      <button class="wb-close" id="setupClose">✕</button>
+    </div>
+    <div class="setup-sub" id="setupSub">从已背单词中抽取今天要考察的单词</div>
+
+    <div id="setupNormal">
+      <div class="setup-modes">
+        <button class="setup-mode active" data-mode="random">🎲 随机抽取</button>
+        <button class="setup-mode" data-mode="custom">✍️ 手动选择</button>
+      </div>
+      <div class="setup-body">
+        <div class="rand-view" id="randView">
+          <div class="rand-row">
+            <label>考察数量</label>
+            <div class="rand-input">
+              <button type="button" id="randMinus">−</button>
+              <input type="number" id="randCount" value="10" min="1">
+              <button type="button" id="randPlus">＋</button>
+            </div>
+          </div>
+          <div class="rand-tip" id="randTip"></div>
+        </div>
+        <div id="customView" style="display:none">
+          <div class="custom-tools">
+            <input type="text" class="custom-search" id="customSearch" placeholder="搜索已背单词…">
+            <button class="mini-btn" id="customAll">全选</button>
+            <button class="mini-btn" id="customNone">清空</button>
+            <span class="sel-count" id="customCount">已选 0 个</span>
+          </div>
+          <div class="custom-list" id="customList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="setupBlockBox" style="display:none">
+      <div class="setup-block">
+        <div class="em">📕</div>
+        <h4>已背单词不足 10 个</h4>
+        <p>游戏会从单词本的「已背单词」中出题。<br>请先把至少 <b style="color:var(--cyan)">10</b> 个单词标记为「已背」，再来挑战。</p>
+      </div>
+    </div>
+
+    <div class="setup-foot">
+      <button class="cancel" id="setupCancel">取消</button>
+      <button class="go" id="setupGo">开始游戏 →</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ============ 游戏内嵌浮层 ============ -->
+<div class="game-overlay" id="gameOverlay">
+  <div class="gf-bar">
+    <span class="gf-name" id="gfTitle">游戏</span>
+    <button class="gf-close" id="gfClose">✕ 关闭返回首页</button>
+  </div>
+  <iframe id="gameFrame" title="单词游戏" tabindex="0"></iframe>
+</div>
+
+<script>
+/* ============================================================
+   单词本数据
+   ============================================================ */
+const SEED_WORDS = [
+  { en: 'abandon', cn: '放弃' },
+  { en: 'absorb', cn: '吸收' },
+  { en: 'abstract', cn: '抽象的' },
+  { en: 'academic', cn: '学术的' },
+  { en: 'accelerate', cn: '加速' },
+  { en: 'accompany', cn: '陪伴' },
+  { en: 'accomplish', cn: '完成' },
+  { en: 'accurate', cn: '准确的' },
+  { en: 'achieve', cn: '实现' },
+  { en: 'acquire', cn: '获得' },
+  { en: 'adapt', cn: '适应' },
+  { en: 'adequate', cn: '充足的' },
+  { en: 'adjust', cn: '调整' },
+  { en: 'admire', cn: '钦佩' },
+  { en: 'adopt', cn: '采纳' },
+  { en: 'advance', cn: '前进' },
+  { en: 'advertise', cn: '做广告' },
+  { en: 'affect', cn: '影响' },
+  { en: 'afford', cn: '负担得起' },
+  { en: 'aggressive', cn: '好斗的' },
+  { en: 'alter', cn: '改变' },
+  { en: 'alternative', cn: '可供选择的' },
+  { en: 'ambitious', cn: '有雄心的' },
+  { en: 'analyze', cn: '分析' },
+  { en: 'ancient', cn: '古代的' },
+  { en: 'annual', cn: '年度的' },
+  { en: 'anxious', cn: '焦虑的' },
+  { en: 'apologize', cn: '道歉' },
+  { en: 'apparent', cn: '明显的' },
+  { en: 'appeal', cn: '呼吁' },
+  { en: 'appreciate', cn: '感激' },
+  { en: 'approach', cn: '接近' },
+  { en: 'appropriate', cn: '适当的' },
+  { en: 'approve', cn: '批准' },
+  { en: 'argue', cn: '争论' },
+  { en: 'arrange', cn: '安排' },
+  { en: 'artificial', cn: '人造的' },
+  { en: 'aspect', cn: '方面' },
+  { en: 'assess', cn: '评估' },
+  { en: 'assist', cn: '协助' },
+  { en: 'assume', cn: '假定' },
+  { en: 'attach', cn: '附上' },
+  { en: 'attempt', cn: '尝试' },
+  { en: 'attitude', cn: '态度' },
+  { en: 'attract', cn: '吸引' },
+  { en: 'authority', cn: '权威' },
+  { en: 'available', cn: '可获得的' },
+  { en: 'avoid', cn: '避免' },
+  { en: 'aware', cn: '意识到的' },
+  { en: 'abundant', cn: '丰富的' },
+  { en: 'accommodate', cn: '容纳' },
+  { en: 'accumulate', cn: '积累' },
+  { en: 'acknowledge', cn: '承认' },
+  { en: 'ambiguous', cn: '模糊的' },
+  { en: 'anticipate', cn: '预期' },
+  { en: 'arbitrary', cn: '任意的' },
+  { en: 'assemble', cn: '集合' },
+  { en: 'assumption', cn: '假设' },
+  { en: 'attribute', cn: '归因于' },
+  { en: 'autonomy', cn: '自治' },
+  { en: 'beneficial', cn: '有益的' },
+  { en: 'bias', cn: '偏见' },
+  { en: 'capable', cn: '有能力的' },
+  { en: 'cease', cn: '停止' },
+  { en: 'coherent', cn: '连贯的' },
+  { en: 'compensate', cn: '补偿' },
+  { en: 'competent', cn: '有能力的' },
+  { en: 'comprehensive', cn: '全面的' },
+  { en: 'comprise', cn: '包含' },
+  { en: 'conceive', cn: '构想' },
+  { en: 'condense', cn: '浓缩' },
+  { en: 'confine', cn: '限制' },
+  { en: 'conform', cn: '符合' },
+  { en: 'consequence', cn: '后果' },
+  { en: 'considerable', cn: '相当大的' },
+  { en: 'consistent', cn: '一致的' },
+  { en: 'constitute', cn: '构成' },
+  { en: 'constrain', cn: '约束' },
+  { en: 'contradict', cn: '反驳' },
+  { en: 'controversial', cn: '有争议的' },
+  { en: 'convert', cn: '转换' },
+  { en: 'convince', cn: '说服' },
+  { en: 'cooperate', cn: '合作' },
+  { en: 'crucial', cn: '至关重要的' },
+  { en: 'cultivate', cn: '培养' },
+  { en: 'decline', cn: '下降' },
+  { en: 'dedicate', cn: '奉献' },
+  { en: 'deficiency', cn: '缺乏' },
+  { en: 'demonstrate', cn: '证明' },
+  { en: 'derive', cn: '源自' },
+  { en: 'diminish', cn: '减少' },
+  { en: 'distinct', cn: '明显的' },
+  { en: 'distinguish', cn: '区分' },
+  { en: 'distribute', cn: '分发' },
+  { en: 'diverse', cn: '多样的' },
+  { en: 'dominate', cn: '支配' },
+  { en: 'efficient', cn: '高效的' },
+  { en: 'elaborate', cn: '详尽的' },
+  { en: 'eliminate', cn: '消除' },
+  { en: 'emerge', cn: '出现' },
+  { en: 'emphasize', cn: '强调' },
+  { en: 'enhance', cn: '提高' },
+  { en: 'ensure', cn: '确保' },
+  { en: 'essential', cn: '必要的' },
+  { en: 'establish', cn: '建立' },
+  { en: 'evaluate', cn: '评估' },
+  { en: 'eventually', cn: '最终' },
+  { en: 'evident', cn: '明显的' },
+  { en: 'exceed', cn: '超过' },
+  { en: 'exhibit', cn: '展示' },
+  { en: 'expand', cn: '扩张' },
+  { en: 'explicit', cn: '明确的' },
+  { en: 'exploit', cn: '利用' },
+  { en: 'expose', cn: '暴露' },
+  { en: 'extend', cn: '延伸' },
+  { en: 'external', cn: '外部的' },
+  { en: 'facilitate', cn: '促进' },
+  { en: 'fundamental', cn: '基本的' },
+  { en: 'generate', cn: '产生' },
+  { en: 'genuine', cn: '真正的' },
+  { en: 'guarantee', cn: '保证' },
+  { en: 'identify', cn: '识别' },
+  { en: 'immense', cn: '巨大的' },
+  { en: 'implement', cn: '实施' },
+  { en: 'imply', cn: '暗示' },
+  { en: 'impose', cn: '强加' },
+  { en: 'incident', cn: '事件' },
+  { en: 'indicate', cn: '表明' },
+  { en: 'inevitable', cn: '不可避免的' },
+  { en: 'influence', cn: '影响' },
+  { en: 'inherent', cn: '固有的' },
+  { en: 'initial', cn: '最初的' },
+  { en: 'innovate', cn: '创新' },
+  { en: 'insight', cn: '洞察力' },
+  { en: 'integrate', cn: '整合' },
+  { en: 'intense', cn: '强烈的' },
+  { en: 'interpret', cn: '解释' },
+  { en: 'intervene', cn: '干预' },
+  { en: 'investigate', cn: '调查' },
+  { en: 'isolate', cn: '隔离' },
+  { en: 'justify', cn: '证明合理' },
+  { en: 'maintain', cn: '维持' },
+  { en: 'manipulate', cn: '操纵' },
+  { en: 'modify', cn: '修改' },
+  { en: 'monitor', cn: '监控' },
+  { en: 'negative', cn: '消极的' },
+  { en: 'obtain', cn: '获得' },
+  { en: 'obvious', cn: '明显的' },
+  { en: 'occupy', cn: '占据' },
+  { en: 'occur', cn: '发生' },
+  { en: 'optimistic', cn: '乐观的' },
+  { en: 'participate', cn: '参与' },
+  { en: 'perceive', cn: '察觉' },
+  { en: 'permanent', cn: '永久的' },
+  { en: 'persuade', cn: '说服' },
+  { en: 'phenomenon', cn: '现象' },
+  { en: 'potential', cn: '潜在的' },
+  { en: 'precise', cn: '精确的' },
+  { en: 'predict', cn: '预测' },
+  { en: 'preserve', cn: '保存' },
+  { en: 'prevent', cn: '阻止' },
+  { en: 'previous', cn: '先前的' },
+  { en: 'priority', cn: '优先' },
+  { en: 'promote', cn: '促进' },
+  { en: 'propose', cn: '提议' },
+  { en: 'prospect', cn: '前景' },
+  { en: 'pursue', cn: '追求' },
+  { en: 'reduce', cn: '减少' },
+  { en: 'reflect', cn: '反映' },
+  { en: 'regulate', cn: '调节' },
+  { en: 'reject', cn: '拒绝' },
+  { en: 'relevant', cn: '相关的' },
+  { en: 'rely', cn: '依赖' },
+  { en: 'require', cn: '需要' },
+  { en: 'reserve', cn: '保留' },
+  { en: 'resist', cn: '抵抗' },
+  { en: 'resolve', cn: '解决' },
+  { en: 'respond', cn: '回应' },
+  { en: 'restrict', cn: '限制' },
+  { en: 'reveal', cn: '揭示' },
+  { en: 'significant', cn: '重要的' },
+  { en: 'similar', cn: '相似的' },
+  { en: 'specific', cn: '具体的' },
+  { en: 'strategy', cn: '策略' },
+  { en: 'submit', cn: '提交' },
+  { en: 'substitute', cn: '替代' },
+  { en: 'sufficient', cn: '充足的' },
+  { en: 'survive', cn: '幸存' },
+  { en: 'sustain', cn: '维持' },
+  { en: 'tendency', cn: '趋势' },
+  { en: 'transform', cn: '转变' },
+  { en: 'transmit', cn: '传输' },
+  { en: 'tremendous', cn: '巨大的' },
+  { en: 'ultimate', cn: '最终的' },
+  { en: 'undergo', cn: '经历' },
+  { en: 'utilize', cn: '利用' },
+  { en: 'vary', cn: '变化' },
+  { en: 'vital', cn: '至关重要的' }
+];
+
+const STORAGE_KEY = 'wordzone_wordbook_v1';
+
+const state = {
+  unlearned: [],
+  learned: [],
+  activeTab: 'unlearned',
+  search: ''
+};
+
+const WORD_VERSION = 2;
+
+function loadWordbook(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const d = JSON.parse(raw);
+      if(d && Array.isArray(d.unlearned) && Array.isArray(d.learned)){
+        if(d.version === WORD_VERSION){
+          state.unlearned = d.unlearned;
+          state.learned = d.learned;
+          return;
+        }
+        // 旧版本数据：升级为四六级词库，尽量保留已背状态
+        migrateWordbook(d);
+        return;
+      }
+    }
+  }catch(e){ /* ignore */ }
+  // 首次：全部未背（四六级词库）
+  state.unlearned = SEED_WORDS.map(function(w){ return { en:w.en, cn:w.cn }; });
+  state.learned = [];
+  saveWordbook();
+}
+
+/* 把旧词库升级为四六级词库：仅保留四六级范围内、且原本已背的单词 */
+function migrateWordbook(old){
+  const seedEn = {};
+  SEED_WORDS.forEach(function(w){ seedEn[w.en.toLowerCase()] = w; });
+  const learned = [];
+  const learnedEn = {};
+  (old.learned || []).forEach(function(w){
+    if(!w || !w.en) return;
+    const k = String(w.en).toLowerCase();
+    if(seedEn[k] && !learnedEn[k]){
+      learned.push({ en: seedEn[k].en, cn: seedEn[k].cn });
+      learnedEn[k] = true;
+    }
+  });
+  const unlearned = SEED_WORDS
+    .filter(function(w){ return !learnedEn[w.en.toLowerCase()]; })
+    .map(function(w){ return { en: w.en, cn: w.cn }; });
+  state.learned = learned;
+  state.unlearned = unlearned;
+  saveWordbook();
+}
+
+function saveWordbook(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      version: WORD_VERSION,
+      unlearned: state.unlearned,
+      learned: state.learned
+    }));
+  }catch(e){ /* ignore */ }
+}
+
+/* ============================================================
+   Toast
+   ============================================================ */
+let toastTimer = null;
+function showToast(msg, type){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.className = 'toast'; }, 2000);
+}
+
+/* ============================================================
+   单词本渲染
+   ============================================================ */
+function updateStats(){
+  const u = state.unlearned.length;
+  const l = state.learned.length;
+  const total = u + l;
+  const pct = total ? Math.round(l / total * 100) : 0;
+
+  document.getElementById('statUnlearned').textContent = u;
+  document.getElementById('statLearned').textContent = l;
+  document.getElementById('tabCntUnlearned').textContent = u;
+  document.getElementById('tabCntLearned').textContent = l;
+  document.getElementById('pillTotal').textContent = total;
+  document.getElementById('ringPct').textContent = pct + '%';
+
+  const C = 2 * Math.PI * 31; // 周长
+  const ring = document.getElementById('ringFill');
+  ring.style.strokeDasharray = C;
+  ring.style.strokeDashoffset = C * (1 - pct / 100);
+}
+
+function renderList(){
+  const listEl = document.getElementById('wbList');
+  const isLearned = state.activeTab === 'learned';
+  const arr = isLearned ? state.learned : state.unlearned;
+  const q = state.search.trim().toLowerCase();
+
+  const filtered = arr.filter(function(w){
+    if(!q) return true;
+    return w.en.toLowerCase().indexOf(q) >= 0 || (w.cn && w.cn.toLowerCase().indexOf(q) >= 0);
+  });
+
+  if(filtered.length === 0){
+    let html = '<div class="empty"><span class="big">' + (isLearned ? '📗' : '🔍') + '</span>';
+    if(q){
+      html += '没有找到匹配「' + escapeHtml(state.search) + '」的单词';
+    }else if(isLearned){
+      html += '还没有已背的单词<br>去「未背单词」里标记几个吧～';
+    }else{
+      html += '未背单词列表为空<br>点击上方「＋ 添加」录入新单词';
+    }
+    html += '</div>';
+    listEl.innerHTML = html;
+    return;
+  }
+
+  // 排序：字母顺序
+  const sorted = filtered.slice().sort(function(a,b){
+    return a.en.toLowerCase().localeCompare(b.en.toLowerCase());
+  });
+
+  let html = '';
+  sorted.forEach(function(w){
+    const actLabel = isLearned ? '↩ 移回未背' : '✓ 标记已背';
+    html += '<div class="word-row' + (isLearned ? ' learned' : '') + '" data-en="' + escapeAttr(w.en) + '">' +
+      '<span class="w-en">' + escapeHtml(w.en) + '</span>' +
+      '<span class="w-cn">' + escapeHtml(w.cn || '') + '</span>' +
+      '<button class="w-act" data-act="' + (isLearned ? 'unlearn' : 'learn') + '">' + actLabel + '</button>' +
+    '</div>';
+  });
+  listEl.innerHTML = html;
+}
+
+function escapeHtml(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function escapeAttr(s){ return escapeHtml(s); }
+
+function refreshWordbook(){
+  updateStats();
+  renderList();
+}
+
+/* ============================================================
+   单词本操作
+   ============================================================ */
+function findIndexByEn(arr, en){
+  const k = en.toLowerCase();
+  for(let i=0;i<arr.length;i++){ if(arr[i].en.toLowerCase() === k) return i; }
+  return -1;
+}
+
+function markLearned(en){
+  const i = findIndexByEn(state.unlearned, en);
+  if(i < 0) return;
+  const w = state.unlearned.splice(i,1)[0];
+  state.learned.push(w);
+  saveWordbook(); refreshWordbook();
+  showToast('已加入已背：' + w.en, 'good');
+}
+
+function markUnlearned(en){
+  const i = findIndexByEn(state.learned, en);
+  if(i < 0) return;
+  const w = state.learned.splice(i,1)[0];
+  state.unlearned.push(w);
+  saveWordbook(); refreshWordbook();
+  showToast('已移回未背：' + w.en, '');
+}
+
+function addWord(en, cn){
+  en = (en || '').trim();
+  cn = (cn || '').trim();
+  if(!en){ showToast('请输入英文单词', 'warn'); return false; }
+  if(!cn){ showToast('请输入中文释义', 'warn'); return false; }
+  if(findIndexByEn(state.unlearned, en) >= 0 || findIndexByEn(state.learned, en) >= 0){
+    showToast('「' + en + '」已在单词本中', 'warn');
+    return false;
+  }
+  state.unlearned.push({ en: en, cn: cn });
+  saveWordbook(); refreshWordbook();
+  showToast('已添加：' + en, 'good');
+  return true;
+}
+
+/* ============================================================
+   单词本事件绑定
+   ============================================================ */
+function openModal(){
+  document.getElementById('wbModal').classList.add('show');
+  document.getElementById('wbSearch').value = '';
+  state.search = '';
+  refreshWordbook();
+  setTimeout(function(){ document.getElementById('wbSearch').focus(); }, 60);
+}
+function closeModal(){
+  document.getElementById('wbModal').classList.remove('show');
+  document.getElementById('wbAddForm').classList.remove('show');
+}
+
+document.getElementById('wbCard').addEventListener('click', openModal);
+document.getElementById('wbOpenBtn').addEventListener('click', function(e){ e.stopPropagation(); openModal(); });
+document.getElementById('wbClose').addEventListener('click', closeModal);
+document.getElementById('wbModal').addEventListener('click', function(e){
+  if(e.target === this) closeModal();
+});
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape') closeModal();
+});
+
+document.querySelectorAll('.wb-tab').forEach(function(tab){
+  tab.addEventListener('click', function(){
+    document.querySelectorAll('.wb-tab').forEach(function(t){ t.classList.remove('active'); });
+    tab.classList.add('active');
+    state.activeTab = tab.dataset.tab;
+    state.search = '';
+    document.getElementById('wbSearch').value = '';
+    renderList();
+  });
+});
+
+document.getElementById('wbSearch').addEventListener('input', function(e){
+  state.search = e.target.value;
+  renderList();
+});
+
+document.getElementById('wbAddToggle').addEventListener('click', function(){
+  const f = document.getElementById('wbAddForm');
+  f.classList.toggle('show');
+  if(f.classList.contains('show')) document.getElementById('wbAddEn').focus();
+});
+
+document.getElementById('wbAddOk').addEventListener('click', function(){
+  const en = document.getElementById('wbAddEn').value;
+  const cn = document.getElementById('wbAddCn').value;
+  if(addWord(en, cn)){
+    document.getElementById('wbAddEn').value = '';
+    document.getElementById('wbAddCn').value = '';
+    document.getElementById('wbAddEn').focus();
+  }
+});
+
+document.getElementById('wbAddCn').addEventListener('keydown', function(e){
+  if(e.key === 'Enter') document.getElementById('wbAddOk').click();
+});
+
+// 列表按钮委托
+document.getElementById('wbList').addEventListener('click', function(e){
+  const btn = e.target.closest('.w-act');
+  if(!btn) return;
+  const row = btn.closest('.word-row');
+  if(!row) return;
+  const en = row.dataset.en;
+  if(btn.dataset.act === 'learn') markLearned(en);
+  else markUnlearned(en);
+});
+
+/* ============================================================
+   音乐播放器
+   ============================================================ */
+const audio = new Audio();
+audio.volume = 0.7;
+
+let playlist = [];      // {name, url}
+let curIndex = -1;
+let isSeeking = false;
+
+/* 默认音乐：同目录下的「历险记闯关.mp3」 */
+const DEFAULT_TRACK = { name: '历险记闯关', url: '历险记闯关.mp3' };
+
+function initDefaultTrack(){
+  if(!playlist.some(function(p){ return p.url === DEFAULT_TRACK.url; })){
+    playlist.unshift({ name: DEFAULT_TRACK.name, url: DEFAULT_TRACK.url });
+  }
+  curIndex = 0;
+  audio.src = DEFAULT_TRACK.url;
+  audio.preload = 'metadata';
+}
+
+const el = {
+  cover: document.getElementById('plCover'),
+  title: document.getElementById('plTitle'),
+  cur: document.getElementById('plCur'),
+  dur: document.getElementById('plDur'),
+  seek: document.getElementById('plSeek'),
+  play: document.getElementById('plPlay'),
+  prev: document.getElementById('plPrev'),
+  next: document.getElementById('plNext'),
+  listBtn: document.getElementById('plListBtn'),
+  listbox: document.getElementById('plListbox'),
+  vol: document.getElementById('plVol'),
+  volIcon: document.getElementById('plVolIcon'),
+  file: document.getElementById('plFile')
+};
+
+function formatTime(sec){
+  if(!isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m + ':' + (s < 10 ? '0' + s : s);
+}
+
+function baseName(filename){
+  return filename.replace(/\.[^.]+$/, '');
+}
+
+function loadFiles(fileList){
+  const files = Array.prototype.slice.call(fileList || []).filter(function(f){
+    return f.type.indexOf('audio') === 0 || /\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(f.name);
+  });
+  if(files.length === 0){ showToast('没有可用的音频文件', 'warn'); return; }
+  files.forEach(function(f){
+    playlist.push({ name: baseName(f.name), url: URL.createObjectURL(f) });
+  });
+  renderPlaylist();
+  showToast('已导入 ' + files.length + ' 首音乐', 'good');
+  if(curIndex === -1) playIndex(playlist.length - files.length);
+}
+
+function playIndex(i){
+  if(i < 0 || i >= playlist.length) return;
+  curIndex = i;
+  const item = playlist[i];
+  audio.src = item.url;
+  audio.play().then(function(){
+    setPlayingUI(true);
+  }).catch(function(){
+    setPlayingUI(false);
+  });
+  updateNowPlaying();
+  renderPlaylist();
+}
+
+function updateNowPlaying(){
+  if(curIndex >= 0 && playlist[curIndex]){
+    el.title.innerHTML = escapeHtml(playlist[curIndex].name);
+    el.cover.classList.toggle('playing', !audio.paused);
+    el.cover.textContent = audio.paused ? '♪' : '♫';
+  }else{
+    el.title.innerHTML = '未加载音乐 <span class="muted">· 点击右侧导入</span>';
+    el.cover.classList.remove('playing');
+    el.cover.textContent = '♪';
+  }
+}
+
+function setPlayingUI(playing){
+  el.play.textContent = playing ? '⏸' : '▶';
+  el.cover.classList.toggle('playing', playing);
+  el.cover.textContent = playing ? '♫' : '♪';
+}
+
+function togglePlay(){
+  if(curIndex === -1){
+    if(playlist.length > 0){ playIndex(0); }
+    else { showToast('请先导入音乐文件', 'warn'); }
+    return;
+  }
+  if(audio.paused){
+    audio.play().then(function(){ setPlayingUI(true); }).catch(function(){});
+  }else{
+    audio.pause();
+    setPlayingUI(false);
+  }
+}
+
+function prevTrack(){
+  if(playlist.length === 0) return;
+  if(curIndex > 0) playIndex(curIndex - 1);
+  else playIndex(playlist.length - 1);
+}
+function nextTrack(){
+  if(playlist.length === 0) return;
+  if(curIndex < playlist.length - 1) playIndex(curIndex + 1);
+  else playIndex(0);
+}
+
+function renderPlaylist(){
+  if(playlist.length === 0){
+    el.listbox.innerHTML = '<div class="pl-empty">播放列表为空，点击「导入音乐」添加本地音频</div>';
+    return;
+  }
+  let html = '';
+  playlist.forEach(function(p, i){
+    html += '<div class="pl-item' + (i === curIndex ? ' active' : '') + '" data-i="' + i + '">' +
+      '<span class="idx">' + (i+1) + '</span>' +
+      '<span class="nm">' + escapeHtml(p.name) + '</span>' +
+    '</div>';
+  });
+  el.listbox.innerHTML = html;
+}
+
+/* 播放器事件 */
+el.play.addEventListener('click', togglePlay);
+el.prev.addEventListener('click', prevTrack);
+el.next.addEventListener('click', nextTrack);
+el.listBtn.addEventListener('click', function(){
+  el.listbox.classList.toggle('show');
+});
+el.listbox.addEventListener('click', function(e){
+  const item = e.target.closest('.pl-item');
+  if(!item) return;
+  playIndex(parseInt(item.dataset.i, 10));
+});
+
+el.file.addEventListener('change', function(e){
+  loadFiles(e.target.files);
+  e.target.value = ''; // 允许重复导入同名文件
+});
+
+audio.addEventListener('timeupdate', function(){
+  if(isSeeking) return;
+  const d = audio.duration || 0;
+  el.dur.textContent = formatTime(d);
+  el.cur.textContent = formatTime(audio.currentTime);
+  el.seek.value = d ? (audio.currentTime / d * 100) : 0;
+});
+audio.addEventListener('loadedmetadata', function(){
+  el.dur.textContent = formatTime(audio.duration);
+});
+audio.addEventListener('ended', function(){
+  if(playlist.length > 1) nextTrack();
+  else { setPlayingUI(false); }
+});
+audio.addEventListener('play', function(){ setPlayingUI(true); });
+audio.addEventListener('pause', function(){ setPlayingUI(false); });
+
+// 拖动进度
+el.seek.addEventListener('input', function(){
+  isSeeking = true;
+  const d = audio.duration || 0;
+  el.cur.textContent = formatTime((el.seek.value / 100) * d);
+});
+el.seek.addEventListener('change', function(){
+  const d = audio.duration || 0;
+  if(d) audio.currentTime = (el.seek.value / 100) * d;
+  isSeeking = false;
+});
+
+// 音量
+el.vol.addEventListener('input', function(){
+  audio.volume = el.vol.value / 100;
+  updateVolIcon();
+});
+el.volIcon.addEventListener('click', function(){
+  if(audio.volume > 0){
+    el.vol.dataset.last = el.vol.value;
+    el.vol.value = 0; audio.volume = 0;
+  }else{
+    const last = el.vol.dataset.last || 70;
+    el.vol.value = last; audio.volume = last / 100;
+  }
+  updateVolIcon();
+});
+function updateVolIcon(){
+  if(audio.volume === 0) el.volIcon.textContent = '🔇';
+  else if(audio.volume < 0.5) el.volIcon.textContent = '🔉';
+  else el.volIcon.textContent = '🔊';
+}
+
+/* 卡片光斑跟随 */
+document.querySelectorAll('.game-card').forEach(function(card){
+  card.addEventListener('mousemove', function(e){
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+});
+
+/* ============================================================
+   选词进入游戏
+   ============================================================ */
+const MIN_LEARNED = 10;
+const SESSION_KEY = 'wordzone_session_words';
+
+const setup = { game: null, mode: 'random', selected: new Set(), search: '' };
+
+function getLearned(){ return state.learned.slice(); }
+
+function openSetup(game){
+  setup.game = game;
+  setup.mode = 'random';
+  setup.selected = new Set();
+  setup.search = '';
+  const learned = getLearned();
+
+  document.getElementById('setupTitle').textContent = '开始「' + game.name + '」';
+  document.getElementById('setupModal').classList.add('show');
+
+  const enough = learned.length >= MIN_LEARNED;
+  document.getElementById('setupNormal').style.display = enough ? '' : 'none';
+  document.getElementById('setupBlockBox').style.display = enough ? 'none' : '';
+  const goBtn = document.getElementById('setupGo');
+
+  if(enough){
+    goBtn.textContent = '开始游戏 →';
+    goBtn.dataset.action = 'start';
+    const input = document.getElementById('randCount');
+    input.value = Math.min(10, learned.length);
+    input.max = learned.length;
+    updateRandTip();
+    setMode('random');
+    document.getElementById('customSearch').value = '';
+    renderCustomList();
+    document.getElementById('setupSub').innerHTML = '已背单词共 <b>' + learned.length + '</b> 个，请选择今天考察哪些词';
+  }else{
+    goBtn.textContent = '去单词本添加';
+    goBtn.dataset.action = 'addword';
+    document.getElementById('setupSub').innerHTML = '至少需要 <b>10</b> 个已背单词才能开始游戏';
+  }
+  updateCustomCount();
+}
+
+function setMode(mode){
+  setup.mode = mode;
+  document.querySelectorAll('.setup-mode').forEach(function(b){
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  document.getElementById('randView').style.display = mode === 'random' ? '' : 'none';
+  document.getElementById('customView').style.display = mode === 'custom' ? '' : 'none';
+}
+
+function updateRandTip(){
+  const n = state.learned.length;
+  const input = document.getElementById('randCount');
+  let v = parseInt(input.value, 10);
+  if(isNaN(v)) v = 1;
+  v = Math.max(1, Math.min(n, v));
+  input.value = v;
+  document.getElementById('randTip').textContent =
+    '将从 ' + n + ' 个已背单词中随机抽取 ' + v + ' 个作为今天的考察范围';
+}
+
+function renderCustomList(){
+  const listEl = document.getElementById('customList');
+  const q = setup.search.trim().toLowerCase();
+  const arr = state.learned.filter(function(w){
+    if(!q) return true;
+    return w.en.toLowerCase().indexOf(q) >= 0 || (w.cn && w.cn.toLowerCase().indexOf(q) >= 0);
+  }).slice().sort(function(a, b){ return a.en.toLowerCase().localeCompare(b.en.toLowerCase()); });
+
+  if(arr.length === 0){
+    listEl.innerHTML = '<div class="empty" style="padding:24px">没有匹配的已背单词</div>';
+    return;
+  }
+  let html = '';
+  arr.forEach(function(w){
+    const key = w.en.toLowerCase();
+    const checked = setup.selected.has(key);
+    html += '<div class="custom-item' + (checked ? ' checked' : '') + '" data-key="' + escapeAttr(key) + '">' +
+      '<span class="ck">' + (checked ? '✓' : '') + '</span>' +
+      '<span class="ci-en">' + escapeHtml(w.en) + '</span>' +
+      '<span class="ci-cn">' + escapeHtml(w.cn || '') + '</span>' +
+    '</div>';
+  });
+  listEl.innerHTML = html;
+}
+
+function updateCustomCount(){
+  document.getElementById('customCount').textContent = '已选 ' + setup.selected.size + ' 个';
+}
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function startSession(){
+  const learned = getLearned();
+  let words;
+  if(setup.mode === 'random'){
+    const n = Math.max(1, Math.min(learned.length, parseInt(document.getElementById('randCount').value, 10) || 1));
+    words = shuffle(learned).slice(0, n);
+  }else{
+    words = learned.filter(function(w){ return setup.selected.has(w.en.toLowerCase()); });
+  }
+  if(words.length === 0){
+    showToast('请至少选择 1 个单词', 'warn');
+    return;
+  }
+  try{
+    localStorage.setItem(SESSION_KEY, JSON.stringify({
+      words: words.map(function(w){ return { en: w.en, cn: w.cn }; }),
+      mode: setup.mode,
+      game: setup.game.file,
+      at: Date.now()
+    }));
+  }catch(e){}
+  document.getElementById('setupModal').classList.remove('show');
+  openGameFrame(setup.game.file, setup.game.name);
+}
+
+document.querySelectorAll('.game-card').forEach(function(card){
+  card.addEventListener('click', function(e){
+    e.preventDefault();
+    openSetup({ name: card.dataset.name, file: card.dataset.file });
+  });
+});
+document.getElementById('setupClose').addEventListener('click', function(){
+  document.getElementById('setupModal').classList.remove('show');
+});
+document.getElementById('setupCancel').addEventListener('click', function(){
+  document.getElementById('setupModal').classList.remove('show');
+});
+document.getElementById('setupModal').addEventListener('click', function(e){
+  if(e.target === this) this.classList.remove('show');
+});
+document.querySelectorAll('.setup-mode').forEach(function(b){
+  b.addEventListener('click', function(){ setMode(b.dataset.mode); });
+});
+document.getElementById('randMinus').addEventListener('click', function(){
+  const i = document.getElementById('randCount');
+  i.value = Math.max(1, (parseInt(i.value, 10) || 1) - 1);
+  updateRandTip();
+});
+document.getElementById('randPlus').addEventListener('click', function(){
+  const i = document.getElementById('randCount');
+  i.value = Math.min(state.learned.length, (parseInt(i.value, 10) || 1) + 1);
+  updateRandTip();
+});
+document.getElementById('randCount').addEventListener('input', updateRandTip);
+document.getElementById('customSearch').addEventListener('input', function(e){
+  setup.search = e.target.value;
+  renderCustomList();
+});
+document.getElementById('customAll').addEventListener('click', function(){
+  const q = setup.search.trim().toLowerCase();
+  state.learned.forEach(function(w){
+    if(!q || w.en.toLowerCase().indexOf(q) >= 0 || (w.cn && w.cn.toLowerCase().indexOf(q) >= 0)){
+      setup.selected.add(w.en.toLowerCase());
+    }
+  });
+  renderCustomList(); updateCustomCount();
+});
+document.getElementById('customNone').addEventListener('click', function(){
+  setup.selected.clear(); renderCustomList(); updateCustomCount();
+});
+document.getElementById('customList').addEventListener('click', function(e){
+  const item = e.target.closest('.custom-item');
+  if(!item) return;
+  const key = item.dataset.key;
+  if(setup.selected.has(key)) setup.selected.delete(key);
+  else setup.selected.add(key);
+  renderCustomList(); updateCustomCount();
+});
+document.getElementById('setupGo').addEventListener('click', function(){
+  if(this.dataset.action === 'addword'){
+    document.getElementById('setupModal').classList.remove('show');
+    openModal();
+    return;
+  }
+  startSession();
+});
+
+/* ============ 游戏内嵌浮层控制（播放器常驻外层，音乐不中断） ============ */
+function openGameFrame(file, name){
+  const ov = document.getElementById('gameOverlay');
+  const player = document.querySelector('.player');
+  ov.style.bottom = player.offsetHeight + 'px';
+  document.getElementById('gfTitle').textContent = '🎮 ' + name;
+  const frame = document.getElementById('gameFrame');
+  frame.src = file;
+  ov.classList.add('show');
+  // 关键：把键盘焦点交给 iframe，否则按键事件仍停留在父页面，游戏内收不到
+  const focusFrame = function(){
+    try{ frame.focus(); }catch(e){}
+    try{ if(frame.contentWindow) frame.contentWindow.focus(); }catch(e){}
+  };
+  focusFrame();
+  frame.onload = focusFrame;
+  setTimeout(focusFrame, 100);
+  setTimeout(focusFrame, 350);
+}
+function closeGameFrame(){
+  const ov = document.getElementById('gameOverlay');
+  ov.classList.remove('show');
+  document.getElementById('gameFrame').src = 'about:blank';
+}
+document.getElementById('gfClose').addEventListener('click', closeGameFrame);
+window.addEventListener('message', function(e){
+  const d = e.data;
+  if(!d || !d.type) return;
+  if(d.type === 'closeGame'){ closeGameFrame(); }
+  else if(d.type === 'openWordbook'){ closeGameFrame(); openModal(); }
+});
+window.addEventListener('resize', function(){
+  const ov = document.getElementById('gameOverlay');
+  if(ov.classList.contains('show')){
+    ov.style.bottom = document.querySelector('.player').offsetHeight + 'px';
+  }
+});
+
+/* ============================================================
+   初始化
+   ============================================================ */
+loadWordbook();
+refreshWordbook();
+initDefaultTrack();
+renderPlaylist();
+updateNowPlaying();
+updateVolIcon();
+</script>
+</body>
+</html>

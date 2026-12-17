@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080b14">
+<title>单词抓逃战 · 双人对战</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    height:100%;width:100%;overflow:hidden;overscroll-behavior:none;
+    background:#06090f;color:#e8ecf8;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;
+    -webkit-touch-callout:none;
+  }
+  .stage{
+    position:relative;width:100vw;height:100vh;height:100dvh;
+    overflow:hidden;background:#0a0f1c;
+  }
+  canvas{display:block;position:absolute;top:0;left:0;}
+
+  /* ===== HUD ===== */
+  .hud{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;padding:10px 12px;}
+  .hud-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+  .chip{
+    display:flex;align-items:center;gap:6px;font-size:12px;
+    background:rgba(14,20,36,.72);border:1px solid rgba(120,150,255,.18);
+    border-radius:10px;padding:6px 10px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    white-space:nowrap;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;}
+  .dot.red{background:#ff5f6d;box-shadow:0 0 8px #ff5f6d;}
+  .dot.cyan{background:#35e0c0;box-shadow:0 0 8px #35e0c0;}
+  .timer-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .timer{font-size:26px;font-weight:800;letter-spacing:1px;font-variant-numeric:tabular-nums;
+    text-shadow:0 0 18px rgba(120,160,255,.4);}
+  .timer.low{color:#ff7a72;}
+  .tbar{width:130px;height:4px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;}
+  .tbar span{display:block;height:100%;width:100%;border-radius:99px;
+    background:linear-gradient(90deg,#5b8cff,#7af0d0);transition:width .12s linear;}
+
+  .toast{
+    position:absolute;left:50%;top:78px;transform:translate(-50%,-6px);
+    font-size:13px;color:#cfd9ff;background:rgba(14,20,36,.9);
+    border:1px solid rgba(120,150,255,.2);border-radius:99px;padding:7px 14px;
+    opacity:0;transition:.22s;white-space:nowrap;max-width:88vw;overflow:hidden;text-overflow:ellipsis;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  .toast.good{color:#8affd5;border-color:rgba(53,224,192,.45);}
+  .toast.warn{color:#ffb3ae;border-color:rgba(255,95,109,.45);}
+
+  /* ===== 虚拟方向键 ===== */
+  :root{--pk:46px;}
+  @media (pointer:coarse){ :root{--pk:58px;} }
+  .pad{
+    position:absolute;bottom:14px;display:grid;
+    grid-template-columns:repeat(3,var(--pk));grid-template-rows:repeat(3,var(--pk));
+    grid-template-areas:". u ." "l c r" ". d .";gap:6px;pointer-events:none;z-index:5;
+  }
+  .pad-left{left:12px;}
+  .pad-right{right:12px;}
+  .pk{
+    pointer-events:auto;touch-action:none;border-radius:14px;cursor:pointer;
+    background:rgba(24,34,58,.78);border:1px solid rgba(120,150,255,.28);
+    color:#cfd9ff;font-size:15px;font-weight:800;font-family:ui-monospace,Menlo,monospace;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 12px rgba(0,0,0,.4);
+  }
+  .pk.on{background:rgba(91,140,255,.55);color:#fff;transform:scale(.94);}
+  .pk[data-k="KeyW"],.pk[data-k="ArrowUp"]{grid-area:u;}
+  .pk[data-k="KeyA"],.pk[data-k="ArrowLeft"]{grid-area:l;}
+  .pk[data-k="KeyS"],.pk[data-k="ArrowDown"]{grid-area:d;}
+  .pk[data-k="KeyD"],.pk[data-k="ArrowRight"]{grid-area:r;}
+
+  /* ===== 手机版：左右双摇杆 ===== */
+  .stick-wrap{
+    position:absolute;bottom:16px;z-index:6;display:none;align-items:center;gap:16px;
+    touch-action:none;
+  }
+  .stick-left{left:16px;}
+  .stick-right{right:16px;}
+  @media (pointer:coarse){ .stick-wrap{display:flex;} }
+  .joystick{
+    position:relative;width:132px;height:132px;border-radius:50%;
+    background:radial-gradient(circle at 50% 42%, rgba(40,54,88,.55), rgba(12,18,32,.5));
+    border:2px solid rgba(120,150,255,.30);
+    box-shadow:inset 0 0 26px rgba(0,0,0,.55);
+    touch-action:none;-webkit-user-select:none;user-select:none;
+  }
+  .joystick .knob{
+    position:absolute;left:50%;top:50%;width:58px;height:58px;border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle at 40% 35%, #8fb0ff, #4a67b8);
+    border:1px solid rgba(255,255,255,.35);
+    box-shadow:0 6px 16px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.4);
+    pointer-events:none;
+  }
+  .joystick .stick-tag{
+    position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
+    font-size:11px;font-weight:800;color:#9fb2dd;letter-spacing:2px;pointer-events:none;
+  }
+
+  #grabBtn{
+    grid-area:c;pointer-events:auto;touch-action:none;cursor:pointer;
+    width:var(--pk);height:var(--pk);border-radius:50%;border:none;
+    background:linear-gradient(180deg,#ff6b74,#e23b47);color:#fff;
+    font-size:15px;font-weight:900;font-family:inherit;letter-spacing:1px;
+    box-shadow:0 6px 18px rgba(226,59,71,.5), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  #grabBtn.armed{
+    background:linear-gradient(180deg,#ffd76b,#f0a000);color:#2a1a00;
+    box-shadow:0 0 0 4px rgba(255,215,107,.25),0 8px 24px rgba(240,160,0,.6);
+    animation:pulse .7s infinite alternate;
+  }
+  #grabBtn.cool{filter:grayscale(.55) brightness(.75);}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.08)}}
+  .pad-tag{
+    grid-area:c;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:800;color:#6c7ba0;letter-spacing:1px;
+  }
+
+  /* ===== 遮罩层 ===== */
+  .overlay{
+    position:absolute;top:0;right:0;bottom:0;left:0;z-index:20;
+    display:none;flex-direction:column;align-items:center;justify-content:center;
+    padding:18px;gap:14px;
+    background:radial-gradient(700px 520px at 50% 45%, rgba(20,30,56,.96), rgba(4,6,11,.985));
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  }
+  .overlay.show{display:flex;overflow:auto;}
+
+  .title{font-size:clamp(30px,8vw,48px);font-weight:900;letter-spacing:2px;text-align:center;
+    background:linear-gradient(120deg,#8fb0ff,#7af0d0 55%,#ffd76b);
+    -webkit-background-clip:text;background-clip:text;color:transparent;}
+  .subtitle{font-size:12px;color:#93a2c6;letter-spacing:1px;text-align:center;margin-top:-6px;}
+  .roles{display:flex;gap:12px;width:100%;max-width:640px;flex-wrap:wrap;justify-content:center;}
+  .role-card{
+    flex:1 1 240px;min-width:200px;padding:16px;border-radius:16px;cursor:pointer;
+    background:linear-gradient(180deg,rgba(30,42,74,.92),rgba(16,22,40,.92));
+    border:1px solid rgba(120,150,255,.2);text-align:left;color:#e8ecf8;
+    font-family:inherit;transition:.16s;
+  }
+  .role-card:active{transform:scale(.985);}
+  .role-card .name{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .role-card .desc{font-size:12px;color:#9dabd0;line-height:1.7;}
+  .role-card .keys{margin-top:10px;font-size:11px;color:#c3d0f5;line-height:1.9;}
+  kbd{
+    display:inline-block;min-width:18px;text-align:center;
+    background:#1b2440;border:1px solid rgba(150,175,255,.25);border-bottom-width:2px;
+    border-radius:4px;padding:0 4px;font-family:ui-monospace,Menlo,monospace;
+    font-size:10px;color:#c9d5ff;
+  }
+  .rule{font-size:12px;color:#8b9ac0;line-height:1.9;text-align:center;max-width:680px;}
+  .rule b{color:#c9d6ff;}
+
+  /* ===== 单词对决（双方同时输入） ===== */
+  .duel{
+    position:absolute;top:0;right:0;bottom:0;left:0;z-index:30;
+    display:none;flex-direction:column;padding:8px;gap:6px;
+    background:rgba(5,8,14,.97);
+  }
+  .duel.show{display:flex;}
+  .duel-head{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    font-size:12px;color:#8b9ac0;letter-spacing:1px;padding:2px 0;
+  }
+  .duel-head b{color:#ffd76b;font-size:14px;font-variant-numeric:tabular-nums;}
+  .panels{flex:1;display:flex;gap:8px;min-height:0;min-width:0;}
+  .panel{
+    flex:1;min-width:0;min-height:0;border-radius:16px;padding:10px 10px 14px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    background:linear-gradient(180deg,rgba(28,38,66,.95),rgba(14,19,34,.98));
+    border:1.5px solid rgba(120,150,255,.22);transition:.15s;
+  }
+  .panel.chaser{border-color:rgba(255,95,109,.4);}
+  .panel.runner{border-color:rgba(53,224,192,.4);}
+  .panel.wrong{background:rgba(120,20,30,.55);}
+  .panel.win{background:rgba(30,90,70,.6);box-shadow:0 0 0 2px rgba(122,240,208,.5) inset;}
+  .pname{font-size:11px;letter-spacing:3px;color:#93a2c6;display:flex;align-items:center;gap:6px;}
+  .pzh{font-size:clamp(26px,5.6vw,44px);font-weight:900;letter-spacing:2px;line-height:1.15;
+    background:linear-gradient(120deg,#ffffff,#a9c2ff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .pslots{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;}
+  .pslot{
+    width:clamp(15px,3.4vw,22px);height:clamp(20px,4.4vw,28px);border-radius:5px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(120,150,255,.16);
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,Menlo,monospace;font-size:clamp(11px,2.6vw,15px);font-weight:800;color:#6b7a9e;
+  }
+  .pslot.on{background:rgba(122,240,208,.16);border-color:rgba(53,224,192,.6);color:#d9fff4;}
+  .phint{font-size:11px;color:#66748f;letter-spacing:1px;}
+  .keyboard{width:100%;display:flex;flex-direction:column;gap:4px;touch-action:none;}
+  .kb-row{display:flex;gap:3px;justify-content:center;width:100%;}
+  .kb-key{
+    flex:1 1 0;min-width:0;height:clamp(28px,7vw,40px);max-width:52px;
+    border-radius:7px;border:1px solid rgba(140,170,255,.22);
+    background:linear-gradient(180deg,#243052,#1a2240);color:#dfe7ff;
+    font-family:ui-monospace,Menlo,monospace;font-size:clamp(11px,2.8vw,15px);font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+    touch-action:none;cursor:pointer;padding:0;
+  }
+  .kb-key.hit{background:linear-gradient(180deg,#5b8cff,#3f6ae0);color:#fff;}
+  .panel.chaser .kb-key.hit{background:linear-gradient(180deg,#ff6b74,#e23b47);}
+  .panel.runner .kb-key.hit{background:linear-gradient(180deg,#35e0c0,#1aa88f);color:#04211a;}
+
+  /* ===== 结算 ===== */
+  .result{font-size:clamp(32px,9vw,52px);font-weight:900;letter-spacing:3px;text-align:center;}
+  .result.win{background:linear-gradient(120deg,#ffd76b,#ff8a5c);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .result.esc{background:linear-gradient(120deg,#7af0d0,#6aa8ff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .result-desc{font-size:13px;color:#93a2c6;line-height:1.9;text-align:center;}
+  .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+  .btn{
+    padding:13px 24px;border-radius:13px;cursor:pointer;font-size:15px;font-weight:800;
+    letter-spacing:1px;border:1px solid rgba(120,150,255,.3);
+    background:rgba(255,255,255,.05);color:#e8ecf8;font-family:inherit;transition:.16s;
+    min-width:130px;
+  }
+  .btn.primary{background:linear-gradient(180deg,#5b8cff,#3f6ae0);border-color:transparent;
+    box-shadow:0 10px 26px rgba(63,106,224,.45);}
+
+  /* ===== 竖屏：对决面板上下分屏 ===== */
+  @media (orientation:portrait){
+    .panels{flex-direction:column;}
+    .panel{padding:10px 8px 14px;gap:6px;justify-content:flex-start;}
+    .panel .keyboard{margin-top:auto;}
+    .pzh{font-size:clamp(22px,7vw,34px);}
+    .kb-key{height:clamp(26px,6.2vh,38px);max-width:none;}
+  }
+  @media (max-width:430px){
+    .chip .k{display:none;}
+  }
+</style>
+</head>
+<body>
+<a href="index.html" id="homeBtn" style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:99px;background:rgba(14,20,36,.82);color:#7af0d0;border:1px solid rgba(120,150,255,.35);font-size:13px;font-weight:700;text-decoration:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);">◀ 首页</a>
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+
+  <!-- ===== HUD ===== -->
+  <div class="hud">
+    <div class="hud-top">
+      <div class="chip"><span class="dot red"></span><span>抓捕者</span><span class="k"><kbd>WASD</kbd></span></div>
+      <div class="timer-wrap">
+        <div class="timer" id="timerText">90</div>
+        <div class="tbar"><span id="timerBar"></span></div>
+      </div>
+      <div class="chip"><span class="dot cyan"></span><span>逃跑者</span><span class="k"><kbd>↑←↓→</kbd></span></div>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <!-- ===== 手机版：左右双摇杆移动 ===== -->
+  <div class="stick-wrap stick-left">
+    <div class="joystick" id="stickL"><div class="knob"></div><span class="stick-tag">抓</span></div>
+    <button id="grabBtn">抓</button>
+  </div>
+  <div class="stick-wrap stick-right">
+    <div class="joystick" id="stickR"><div class="knob"></div><span class="stick-tag">逃</span></div>
+  </div>
+
+  <!-- ===== 开始页 ===== -->
+  <div class="overlay show" id="startScreen">
+    <div class="title">单词抓逃战</div>
+    <div class="subtitle">俯视追逐 · 双人同屏 · 同时手打单词</div>
+    <div class="roles">
+      <button class="role-card" data-role="chaser">
+        <div class="name"><span class="dot red"></span>我是抓捕者</div>
+        <div class="desc">追上去，靠近后按「抓」（电脑按空格）。拼词赢了才有抓捕时机。</div>
+        <div class="keys">左侧方向键 / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</div>
+      </button>
+      <button class="role-card" data-role="runner">
+        <div class="name"><span class="dot cyan"></span>我是逃跑者</div>
+        <div class="desc">躲开追捕。被抓住的瞬间拼词赢他，就能加速脱身。</div>
+        <div class="keys">右侧方向键 / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 移动</div>
+      </button>
+    </div>
+    <div class="rule">
+      抓捕者靠近 → 按「抓」（电脑按空格）→ <b>两人同时在自己的虚拟键盘上打出中文对应的英文</b> → <b>谁先拼完谁先动</b><br>
+      抓捕者先拼完：3.5 秒内再按一次「抓」即抓住；逃跑者先拼完：获得 3 秒加速、抓捕者减速。<br>
+      逃跑者撑满 90 秒即逃脱成功。手机横屏两人各按一侧最顺手，电脑也能用鼠标点屏幕键盘。
+    </div>
+  </div>
+
+  <!-- ===== 单词不足拦截 ===== -->
+  <div class="overlay" id="blockScreen">
+    <div class="title" style="font-size:clamp(24px,6vw,38px)">单词还不够哦</div>
+    <div class="subtitle" style="max-width:600px;line-height:2;margin-top:6px;font-size:13px">
+      本游戏从单词本的「已背单词」中随机出题。<br>
+      请先返回首页，在单词本里把至少 <b style="color:#7af0d0">10</b> 个单词标记为「已背」，再来挑战。
+    </div>
+    <a href="index.html" data-wb style="margin-top:10px;text-decoration:none;padding:12px 26px;border-radius:12px;background:linear-gradient(120deg,#7af0d0,#5b8cff);color:#07131a;font-weight:800;font-size:14px">返回首页添加单词</a>
+  </div>
+
+  <!-- ===== 单词对决 ===== -->
+  <div class="duel" id="duelScreen">
+    <div class="duel-head">
+      <span>同时开打 · 谁先拼对谁先动</span>
+      <b id="duelTimer">20.0</b>
+      <span>秒</span>
+    </div>
+    <div class="panels">
+      <div class="panel chaser" data-who="chaser">
+        <div class="pname"><span class="dot red"></span>抓捕者</div>
+        <div class="pzh">苹果</div>
+        <div class="pslots"></div>
+        <div class="phint">打出它对应的英文</div>
+        <div class="keyboard"></div>
+      </div>
+      <div class="panel runner" data-who="runner">
+        <div class="pname"><span class="dot cyan"></span>逃跑者</div>
+        <div class="pzh">苹果</div>
+        <div class="pslots"></div>
+        <div class="phint">打出它对应的英文</div>
+        <div class="keyboard"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 结算页 ===== -->
+  <div class="overlay" id="overScreen">
+    <div class="result" id="resultTitle">抓到了！</div>
+    <div class="result-desc" id="resultDesc"></div>
+    <div class="btns">
+      <button class="btn primary" id="againBtn">再来一局</button>
+      <button class="btn" id="roleBtn">换身份</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   画布与自适应布局
+   ============================================================ */
+const stage = document.getElementById('stage');
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+let W = 980, H = 640, DPR = 1, RANGE = 86;
+const chaser = { x: 0, y: 0, r: 17, face: -0.6, base: 236, color: '#ff5f6d' };
+const runner = { x: 0, y: 0, r: 15, face: 2.4, base: 212, color: '#35e0c0' };
+
+/* 掩体以 980x640 设计稿定义，运行时按比例换算 */
+const OB_DESIGN = [
+  { x: 170, y: 112, w: 150, h: 34 },
+  { x: 660, y: 112, w: 150, h: 34 },
+  { x: 415, y: 238, w: 150, h: 130 },
+  { x: 150, y: 368, w: 34, h: 150 },
+  { x: 796, y: 368, w: 34, h: 150 },
+  { x: 360, y: 512, w: 260, h: 34 }
+];
+let OBSTACLES = [];
+
+function buildObstacles(){
+  const sx = W / 980, sy = H / 640;
+  OBSTACLES = OB_DESIGN.map(function(o){
+    return { x: o.x * sx, y: o.y * sy, w: o.w * sx, h: o.h * sy };
+  });
+}
+
+function layout(){
+  const vw = stage.clientWidth || window.innerWidth;
+  const vh = stage.clientHeight || window.innerHeight;
+  const portrait = vh > vw * 1.1;
+  const coarse = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
+  const padH = (coarse ? 58 : 46) * 3 + 12 + 28;
+  const reserve = portrait ? Math.min(vh * 0.34, padH + 40) : 0;
+
+  W = Math.max(280, vw);
+  H = Math.max(220, vh - reserve);
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+
+  cv.style.width = W + 'px';
+  cv.style.height = H + 'px';
+  cv.width = Math.round(W * DPR);
+  cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  chaser.r = Math.max(10, Math.min(W, H) * 0.028);
+  runner.r = chaser.r * 0.9;
+  chaser.base = W * 0.245;
+  runner.base = W * 0.218;
+  RANGE = Math.max(44, W * 0.088);
+
+  buildObstacles();
+}
+
+function spawn(){
+  chaser.x = W * 0.10; chaser.y = H * 0.90; chaser.face = -0.6;
+  runner.x = W * 0.90; runner.y = H * 0.16; runner.face = Math.PI * 0.8;
+  clampEntity(chaser); clampEntity(runner);
+}
+
+function clampEntity(p){
+  if(!isFinite(p.x)) p.x = W / 2;
+  if(!isFinite(p.y)) p.y = H / 2;
+  p.x = Math.max(p.r + 4, Math.min(W - p.r - 4, p.x));
+  p.y = Math.max(p.r + 4, Math.min(H - p.r - 4, p.y));
+}
+
+/* ============================================================
+   词库：来自「单词本」的已背单词
+   （首页选词会写入 session；未选则用全部已背单词随机）
+   ============================================================ */
+const MIN_LEARNED = 10;
+const WB_KEY = 'wordzone_wordbook_v1';
+const SESSION_KEY = 'wordzone_session_words';
+
+function readLearnedAll(){
+  try{
+    const raw = localStorage.getItem(WB_KEY);
+    if(!raw) return [];
+    const d = JSON.parse(raw);
+    if(d && Array.isArray(d.learned)){
+      return d.learned.filter(function(w){ return w && w.en; }).map(function(w){
+        return { en: String(w.en), cn: String(w.cn == null ? '' : w.cn) };
+      });
+    }
+  }catch(e){}
+  return [];
+}
+function readSessionWords(){
+  try{
+    const raw = localStorage.getItem(SESSION_KEY);
+    if(!raw) return [];
+    const d = JSON.parse(raw);
+    if(d && Array.isArray(d.words)){
+      return d.words.filter(function(w){ return w && w.en; }).map(function(w){
+        return { en: String(w.en), cn: String(w.cn == null ? '' : w.cn) };
+      });
+    }
+  }catch(e){}
+  return [];
+}
+
+const LEARNED_ALL = readLearnedAll();
+const SESSION_WORDS = readSessionWords();
+const TARGET_WORDS = SESSION_WORDS.length ? SESSION_WORDS : LEARNED_ALL;
+const WORDS = TARGET_WORDS.map(function(w){ return [w.cn, w.en]; });
+
+/* ============================================================
+   状态
+   ============================================================ */
+const G = {
+  state: 'menu',        // menu | playing | duel | over
+  time: 90,
+  captureCD: 0,
+  armed: 0,
+  chaserBoost: 1,
+  runnerBoost: 1,
+  chaserSlowT: 0,
+  runnerBoostT: 0,
+  duel: null,
+  result: null,
+  shakeT: 0,
+  toastT: 0,
+  overlayBroken: false,
+  userRole: 'chaser'
+};
+
+const keys = new Set();
+
+/* ============================================================
+   音效
+   ============================================================ */
+let AC = null;
+function ensureAudio(){
+  if(!AC){
+    try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
+  }
+  if(AC && AC.state === 'suspended'){ try{ AC.resume(); }catch(e){} }
+}
+function beep(freq, dur, type, vol){
+  try{
+    if(!AC) return;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.value = vol == null ? 0.06 : vol;
+    o.connect(g); g.connect(AC.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur);
+    o.stop(AC.currentTime + dur);
+  }catch(e){}
+}
+
+/* ============================================================
+   碰撞与移动
+   ============================================================ */
+function hitRect(p, o){
+  const nx = Math.max(o.x, Math.min(p.x, o.x + o.w));
+  const ny = Math.max(o.y, Math.min(p.y, o.y + o.h));
+  const dx = p.x - nx, dy = p.y - ny;
+  return dx * dx + dy * dy < p.r * p.r;
+}
+function moveEntity(p, dx, dy){
+  if(dx){
+    p.x += dx;
+    for(let i = 0; i < OBSTACLES.length; i++){ if(hitRect(p, OBSTACLES[i])){ p.x -= dx; break; } }
+  }
+  if(dy){
+    p.y += dy;
+    for(let i = 0; i < OBSTACLES.length; i++){ if(hitRect(p, OBSTACLES[i])){ p.y -= dy; break; } }
+  }
+  clampEntity(p);
+}
+function gap(){
+  return Math.hypot(chaser.x - runner.x, chaser.y - runner.y);
+}
+
+/* ============================================================
+   绘制
+   ============================================================ */
+function roundRect(x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawFloor(){
+  const g = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.5, Math.max(W, H) * 0.75);
+  g.addColorStop(0, '#131c33');
+  g.addColorStop(1, '#080c16');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  const step = Math.max(28, W / 22);
+  ctx.strokeStyle = 'rgba(120,150,255,.055)';
+  ctx.lineWidth = 1;
+  for(let x = 0; x <= W; x += step){ ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, H); ctx.stroke(); }
+  for(let y = 0; y <= H; y += step){ ctx.beginPath(); ctx.moveTo(0, y + .5); ctx.lineTo(W, y + .5); ctx.stroke(); }
+}
+
+function drawObstacles(){
+  for(let i = 0; i < OBSTACLES.length; i++){
+    const o = OBSTACLES[i];
+    const rr = Math.min(9, o.w / 3, o.h / 3);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.55)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    const g = ctx.createLinearGradient(o.x, o.y, o.x, o.y + o.h);
+    g.addColorStop(0, '#243057');
+    g.addColorStop(1, '#161e35');
+    ctx.fillStyle = g;
+    roundRect(o.x, o.y, o.w, o.h, rr);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(140,170,255,.22)';
+    ctx.lineWidth = 1;
+    roundRect(o.x + .5, o.y + .5, o.w - 1, o.h - 1, rr);
+    ctx.stroke();
+  }
+}
+
+function drawCatchRing(){
+  if(G.state === 'menu' || G.state === 'over') return;
+  const inRange = gap() <= RANGE;
+  const armed = G.armed > 0;
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(chaser.x, chaser.y, RANGE, 0, Math.PI * 2);
+  ctx.setLineDash(armed ? [] : [6, 8]);
+  ctx.lineWidth = armed ? 2.5 : 1.4;
+  ctx.strokeStyle = armed
+    ? 'rgba(255,215,107,' + (0.55 + 0.35 * pulse) + ')'
+    : (inRange ? 'rgba(255,95,109,.55)' : 'rgba(255,95,109,.18)');
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawChar(p, color, label, boosting){
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y + p.r * 0.9, p.r, p.r * 0.42, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.fill();
+
+  const glow = ctx.createRadialGradient(p.x, p.y, p.r * 0.5, p.x, p.y, p.r * 2.4);
+  glow.addColorStop(0, color + '55');
+  glow.addColorStop(1, color + '00');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2.4, 0, Math.PI * 2); ctx.fill();
+
+  if(boosting){
+    for(let i = 1; i <= 3; i++){
+      ctx.beginPath();
+      ctx.arc(p.x - Math.cos(p.face) * i * 8, p.y - Math.sin(p.face) * i * 8, p.r * (1 - i * 0.18), 0, Math.PI * 2);
+      ctx.fillStyle = color + (i === 1 ? '3a' : i === 2 ? '24' : '12');
+      ctx.fill();
+    }
+  }
+
+  const body = ctx.createRadialGradient(p.x - p.r * .35, p.y - p.r * .45, p.r * .15, p.x, p.y, p.r);
+  body.addColorStop(0, '#ffffff');
+  body.addColorStop(0.25, color);
+  body.addColorStop(1, color);
+  ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+  ctx.fillStyle = body; ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(0,0,0,.28)';
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.face);
+  ctx.beginPath();
+  ctx.moveTo(p.r * 1.5, 0);
+  ctx.lineTo(p.r * 0.6, -p.r * 0.48);
+  ctx.lineTo(p.r * 0.6, p.r * 0.48);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+
+  const fs = Math.max(9, p.r * 0.72);
+  ctx.font = '700 ' + fs + 'px "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  const tw = fs * 2.4, th = fs * 1.5, ty = p.y - p.r - fs * 2.1;
+  ctx.fillStyle = 'rgba(10,15,26,.85)';
+  roundRect(p.x - tw / 2, ty, tw, th, 5); ctx.fill();
+  ctx.strokeStyle = color + '99'; ctx.lineWidth = 1;
+  roundRect(p.x - tw / 2 + .5, ty + .5, tw - 1, th - 1, 5); ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fillText(label, p.x, ty + th * 0.72);
+}
+
+function draw(){
+  ctx.save();
+  if(G.shakeT > 0){
+    const s = G.shakeT * 8;
+    ctx.translate((Math.random() - .5) * s, (Math.random() - .5) * s);
+  }
+  drawFloor();
+  drawObstacles();
+  drawCatchRing();
+  drawChar(runner, '#35e0c0', '逃', G.runnerBoostT > 0);
+  drawChar(chaser, '#ff5f6d', '抓', false);
+  ctx.restore();
+  drawFallback();
+}
+
+/* ============================================================
+   主循环
+   ============================================================ */
+let last = performance.now();
+function loop(t){
+  const dt = Math.min(0.05, (t - last) / 1000) || 0;
+  last = t;
+  if(G.state === 'playing') update(dt);
+  else if(G.state === 'duel') updateDuel(dt);
+  if(G.shakeT > 0) G.shakeT = Math.max(0, G.shakeT - dt);
+  if(G.toastT > 0){
+    G.toastT -= dt;
+    if(G.toastT <= 0) toastEl.classList.remove('show');
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update(dt){
+  G.time -= dt;
+  if(G.time <= 0){ G.time = 0; endGame('runner'); return; }
+  updateTimerUI();
+
+  if(G.captureCD > 0) G.captureCD -= dt;
+  if(G.armed > 0){
+    G.armed -= dt;
+    if(G.armed <= 0) G.armed = 0;
+  }
+  if(G.chaserSlowT > 0){ G.chaserSlowT -= dt; if(G.chaserSlowT <= 0) G.chaserBoost = 1; }
+  if(G.runnerBoostT > 0){ G.runnerBoostT -= dt; if(G.runnerBoostT <= 0) G.runnerBoost = 1; }
+
+  let cx = 0, cy = 0;
+  if(keys.has('KeyW')) cy -= 1;
+  if(keys.has('KeyS')) cy += 1;
+  if(keys.has('KeyA')) cx -= 1;
+  if(keys.has('KeyD')) cx += 1;
+
+  let rx = 0, ry = 0;
+  if(keys.has('ArrowUp')) ry -= 1;
+  if(keys.has('ArrowDown')) ry += 1;
+  if(keys.has('ArrowLeft')) rx -= 1;
+  if(keys.has('ArrowRight')) rx += 1;
+
+  if(cx || cy){
+    const len = Math.hypot(cx, cy);
+    const sp = chaser.base * G.chaserBoost * dt;
+    moveEntity(chaser, cx / len * sp, cy / len * sp);
+    chaser.face = Math.atan2(cy, cx);
+  }
+  if(rx || ry){
+    const len = Math.hypot(rx, ry);
+    const sp = runner.base * G.runnerBoost * dt;
+    moveEntity(runner, rx / len * sp, ry / len * sp);
+    runner.face = Math.atan2(ry, rx);
+  }
+
+  setGrabButton();
+}
+
+function updateTimerUI(){
+  const tEl = document.getElementById('timerText');
+  tEl.textContent = Math.ceil(G.time);
+  tEl.classList.toggle('low', G.time <= 20);
+  document.getElementById('timerBar').style.width = (G.time / 90 * 100) + '%';
+}
+
+/* ============================================================
+   提示与按钮
+   ============================================================ */
+const toastEl = document.getElementById('toast');
+const grabBtn = document.getElementById('grabBtn');
+
+function toast(text, cls){
+  toastEl.textContent = text;
+  toastEl.className = 'toast show' + (cls ? ' ' + cls : '');
+  G.toastT = 2.2;
+}
+
+function setGrabButton(){
+  if(G.armed > 0){
+    grabBtn.textContent = G.armed.toFixed(1);
+    grabBtn.className = 'armed';
+  }else{
+    grabBtn.textContent = '抓';
+    grabBtn.className = (G.captureCD > 0) ? 'cool' : '';
+  }
+}
+
+/* ============================================================
+   抓捕
+   ============================================================ */
+function pressCapture(){
+  if(G.state !== 'playing') return;
+  ensureAudio();
+
+  if(G.armed > 0){
+    if(gap() <= RANGE + 30){
+      endGame('chaser');
+    }else{
+      toast('够不到！再靠近一点', 'warn');
+      beep(180, .12, 'square', .05);
+    }
+    return;
+  }
+
+  if(G.captureCD > 0) return;
+
+  if(gap() <= RANGE){
+    startDuel();
+  }else{
+    toast('距离太远，先追上对方再按「抓」', 'warn');
+    G.captureCD = 0.45;
+    beep(200, .1, 'square', .04);
+  }
+}
+
+/* ============================================================
+   单词对决：双方同时输入，先拼完者先动
+   ============================================================ */
+const duelScreen = document.getElementById('duelScreen');
+const duelTimerEl = document.getElementById('duelTimer');
+const panels = Array.prototype.slice.call(document.querySelectorAll('.panel'));
+const KB_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+let lastWordIdx = -1;
+
+function buildKeyboards(){
+  panels.forEach(function(panel){
+    const kb = panel.querySelector('.keyboard');
+    kb.innerHTML = '';
+    KB_ROWS.forEach(function(row){
+      const r = document.createElement('div');
+      r.className = 'kb-row';
+      for(let i = 0; i < row.length; i++){
+        (function(ch){
+          const b = document.createElement('button');
+          b.className = 'kb-key';
+          b.type = 'button';
+          b.textContent = ch.toUpperCase();
+          const press = function(ev){
+            ev.preventDefault();
+            ev.stopPropagation();
+            ensureAudio();
+            b.classList.add('hit');
+            setTimeout(function(){ b.classList.remove('hit'); }, 90);
+            typeLetter(panel.dataset.who, ch);
+          };
+          if(window.PointerEvent) b.addEventListener('pointerdown', press);
+          else b.addEventListener('mousedown', press);
+          b.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+          r.appendChild(b);
+        })(row[i]);
+      }
+      kb.appendChild(r);
+    });
+  });
+}
+
+function startDuel(){
+  let idx = Math.floor(Math.random() * WORDS.length);
+  while(idx === lastWordIdx && WORDS.length > 1) idx = Math.floor(Math.random() * WORDS.length);
+  lastWordIdx = idx;
+  const w = WORDS[idx];
+
+  G.state = 'duel';
+  G.duel = { zh: w[0], en: w[1], typed: { chaser: '', runner: '' }, t: 20, done: false };
+
+  panels.forEach(function(panel){
+    panel.querySelector('.pzh').textContent = w[0];
+    panel.classList.remove('wrong', 'win');
+    const slots = panel.querySelector('.pslots');
+    slots.innerHTML = '';
+    for(let i = 0; i < w[1].length; i++){
+      const d = document.createElement('div');
+      d.className = 'pslot';
+      d.textContent = '·';
+      slots.appendChild(d);
+    }
+  });
+
+  duelTimerEl.textContent = '20.0';
+  duelScreen.classList.add('show');
+  keys.clear();
+  beep(660, .08, 'triangle', .05);
+}
+
+function updateSlots(who){
+  const panel = panels.filter(function(p){ return p.dataset.who === who; })[0];
+  if(!panel || !G.duel) return;
+  const typed = G.duel.typed[who];
+  Array.prototype.forEach.call(panel.querySelectorAll('.pslot'), function(el, i){
+    if(i < typed.length){
+      el.textContent = typed[i].toUpperCase();
+      el.classList.add('on');
+    }else{
+      el.textContent = '·';
+      el.classList.remove('on');
+    }
+  });
+}
+
+function typeLetter(who, ch){
+  if(G.state !== 'duel' || !G.duel || G.duel.done) return;
+  const d = G.duel;
+  const ans = d.en.toLowerCase();
+  const next = d.typed[who] + ch;
+
+  if(ans.indexOf(next) !== 0){
+    // 敲错：不计入进度，只提示一下（不清空已打对的部分）
+    const bad = panels.filter(function(p){ return p.dataset.who === who; })[0];
+    if(bad){
+      bad.classList.add('wrong');
+      setTimeout(function(){ bad.classList.remove('wrong'); }, 150);
+    }
+    beep(150, .08, 'square', .04);
+    return;
+  }
+
+  d.typed[who] = next;
+  updateSlots(who);
+  beep(520 + next.length * 40, .03, 'square', .022);
+
+  if(next === ans) winDuel(who);
+}
+
+function updateDuel(dt){
+  if(!G.duel || G.duel.done) return;
+  G.duel.t -= dt;
+  if(G.duel.t <= 0){
+    G.duel.t = 0;
+    failDuel('两人都没打完');
+    return;
+  }
+  duelTimerEl.textContent = G.duel.t.toFixed(1);
+}
+
+function winDuel(who){
+  const d = G.duel;
+  if(!d || d.done) return;
+  d.done = true;
+
+  const panel = panels.filter(function(p){ return p.dataset.who === who; })[0];
+  if(panel) panel.classList.add('win');
+
+  setTimeout(function(){
+    duelScreen.classList.remove('show');
+    G.state = 'playing';
+    G.duel = null;
+    G.captureCD = 0.6;
+
+    if(who === 'chaser'){
+      G.armed = 3.5;
+      toast('抓捕者先拼对！3.5 秒内再按「抓」', 'good');
+      beep(1046, .16, 'sine', .07);
+      setTimeout(function(){ beep(1318, .18, 'sine', .06); }, 110);
+    }else{
+      G.runnerBoost = 1.62;
+      G.runnerBoostT = 3.0;
+      G.chaserBoost = 0.55;
+      G.chaserSlowT = 3.0;
+      toast('逃跑者先拼对！加速逃离 3 秒', 'good');
+      beep(523, .14, 'sine', .07);
+      setTimeout(function(){ beep(392, .16, 'sine', .06); }, 110);
+    }
+    setGrabButton();
+  }, 420);
+}
+
+function failDuel(reason){
+  duelScreen.classList.remove('show');
+  G.state = 'playing';
+  G.duel = null;
+  G.captureCD = 1.4;
+  toast(reason + '，继续追逐', 'warn');
+  setGrabButton();
+}
+
+/* ============================================================
+   开局 / 结算
+   ============================================================ */
+const startScreen = document.getElementById('startScreen');
+const overScreen = document.getElementById('overScreen');
+
+function resetRound(){
+  layout();
+  spawn();
+  G.state = 'playing';
+  G.time = 90;
+  G.captureCD = 0;
+  G.armed = 0;
+  G.chaserBoost = 1;
+  G.runnerBoost = 1;
+  G.chaserSlowT = 0;
+  G.runnerBoostT = 0;
+  G.duel = null;
+  G.shakeT = 0;
+  keys.clear();
+  startScreen.classList.remove('show');
+  overScreen.classList.remove('show');
+  duelScreen.classList.remove('show');
+  updateTimerUI();
+  setGrabButton();
+  toast('开始！抓捕者追，逃跑者跑', 'good');
+}
+
+function startGame(role){
+  G.userRole = role;
+  resetRound();
+}
+
+function endGame(winner){
+  G.state = 'over';
+  G.result = winner;
+  const used = (90 - G.time).toFixed(1);
+  const title = document.getElementById('resultTitle');
+  const desc = document.getElementById('resultDesc');
+
+  if(winner === 'chaser'){
+    title.textContent = '抓到了！';
+    title.className = 'result win';
+    desc.innerHTML = '抓捕者用时 <b style="color:#ffd76b">' + used + ' 秒</b> 完成抓捕。';
+    G.shakeT = 0.5;
+    beep(880, .12, 'sine', .07);
+    setTimeout(function(){ beep(1318, .2, 'sine', .07); }, 130);
+  }else{
+    title.textContent = '成功逃脱！';
+    title.className = 'result esc';
+    desc.innerHTML = '逃跑者撑满 <b style="color:#7af0d0">90 秒</b>，抓捕者没能得手。';
+    beep(523, .14, 'sine', .07);
+    setTimeout(function(){ beep(784, .22, 'sine', .07); }, 140);
+  }
+  overScreen.classList.add('show');
+  setGrabButton();
+}
+
+/* ============================================================
+   输入：虚拟方向键 / 物理键盘
+   ============================================================ */
+function bindHold(el, keyCode){
+  const down = function(e){
+    e.preventDefault();
+    ensureAudio();
+    keys.add(keyCode);
+    el.classList.add('on');
+    if(e.pointerId != null && el.setPointerCapture){
+      try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    }
+  };
+  const up = function(){ keys.delete(keyCode); el.classList.remove('on'); };
+
+  if(window.PointerEvent){
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
+  }else{
+    el.addEventListener('mousedown', down);
+    el.addEventListener('mouseup', up);
+    el.addEventListener('mouseleave', up);
+    el.addEventListener('touchstart', down, { passive: false });
+    el.addEventListener('touchend', up);
+    el.addEventListener('touchcancel', up);
+  }
+  el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('.pk'), function(el){
+  bindHold(el, el.dataset.k);
+});
+
+grabBtn.addEventListener('pointerdown', function(e){
+  e.preventDefault();
+  e.stopPropagation();
+  pressCapture();
+});
+
+/* ===== 手机双摇杆：把拖动方向映射为按键，喂给现有 keys 集合 ===== */
+function createJoystick(stickEl, keyMap){
+  if(!stickEl) return;
+  const knob = stickEl.querySelector('.knob');
+  let active = false, pid = null;
+  let curKeys = {};
+  function setDir(nk){
+    Object.keys(curKeys).forEach(function(k){ if(!nk[k]){ keys.delete(k); } });
+    Object.keys(nk).forEach(function(k){ if(nk[k] && !curKeys[k]){ keys.add(k); } });
+    curKeys = nk;
+  }
+  function reset(){
+    knob.style.transform = 'translate(-50%,-50%)';
+    setDir({});
+  }
+  function handle(e){
+    if(!active || (pid !== null && e.pointerId !== pid)) return;
+    const r = stickEl.getBoundingClientRect();
+    const cxp = r.left + r.width / 2, cyp = r.top + r.height / 2;
+    let dx = e.clientX - cxp, dy = e.clientY - cyp;
+    const maxR = r.width / 2 - 29;   /* 29 = 旋钮半径 */
+    const dist = Math.hypot(dx, dy);
+    if(dist > maxR && dist > 0){ dx = dx / dist * maxR; dy = dy / dist * maxR; }
+    knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+    const dead = maxR * 0.28;
+    const nk = {};
+    if(dy < -dead) nk[keyMap.up] = true;
+    if(dy > dead) nk[keyMap.down] = true;
+    if(dx < -dead) nk[keyMap.left] = true;
+    if(dx > dead) nk[keyMap.right] = true;
+    setDir(nk);
+  }
+  function end(e){
+    if(pid !== null && e && e.pointerId !== pid) return;
+    active = false; pid = null; reset();
+  }
+  stickEl.addEventListener('pointerdown', function(e){
+    active = true; pid = e.pointerId;
+    try{ stickEl.setPointerCapture(e.pointerId); }catch(err){}
+    ensureAudio();
+    handle(e);
+    e.preventDefault();
+  });
+  stickEl.addEventListener('pointermove', handle);
+  stickEl.addEventListener('pointerup', end);
+  stickEl.addEventListener('pointercancel', end);
+  stickEl.addEventListener('lostpointercapture', end);
+  stickEl.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+}
+createJoystick(document.getElementById('stickL'), { up:'KeyW', down:'KeyS', left:'KeyA', right:'KeyD' });
+createJoystick(document.getElementById('stickR'), { up:'ArrowUp', down:'ArrowDown', left:'ArrowLeft', right:'ArrowRight' });
+
+Array.prototype.forEach.call(document.querySelectorAll('.role-card'), function(card){
+  card.addEventListener('click', function(){
+    ensureAudio();
+    startGame(card.dataset.role);
+  });
+});
+
+document.getElementById('againBtn').addEventListener('click', function(){ resetRound(); });
+document.getElementById('roleBtn').addEventListener('click', function(){
+  overScreen.classList.remove('show');
+  startScreen.classList.add('show');
+  G.state = 'menu';
+});
+
+window.addEventListener('keydown', function(e){
+  if(G.state === 'duel') return;
+  if(G.state === 'over'){
+    if(e.code === 'KeyR'){ resetRound(); }
+    return;
+  }
+  if(G.state === 'menu'){
+    if(e.code === 'Digit1' || e.code === 'Numpad1' || e.code === 'KeyJ'){ e.preventDefault(); startGame('chaser'); return; }
+    if(e.code === 'Digit2' || e.code === 'Numpad2'){ e.preventDefault(); startGame('runner'); return; }
+  }
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code) >= 0) e.preventDefault();
+  if(e.repeat) return;
+  keys.add(e.code);
+  if(e.code === 'KeyJ' || e.code === 'Space') pressCapture();
+});
+
+window.addEventListener('keyup', function(e){ keys.delete(e.code); });
+window.addEventListener('blur', function(){ keys.clear(); });
+
+/* 屏幕旋转 / 尺寸变化 */
+let rzTimer = null;
+function onResize(){
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(function(){
+    layout();
+    clampEntity(chaser); clampEntity(runner);
+  }, 120);
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', onResize);
+
+/* ============================================================
+   兜底：极端环境下用画布绘制界面
+   ============================================================ */
+let fbKeys = [];
+
+function drawFallback(){
+  if(!G.overlayBroken) return;
+  fbKeys = [];
+  ctx.save();
+  ctx.textAlign = 'center';
+
+  if(G.state === 'menu'){
+    ctx.fillStyle = 'rgba(6,9,16,.92)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#cfe0ff'; ctx.font = '900 ' + Math.max(24, W * 0.06) + 'px "PingFang SC",sans-serif';
+    ctx.fillText('单词抓逃战', W / 2, H / 2 - H * 0.12);
+    ctx.font = '600 ' + Math.max(12, W * 0.026) + 'px "PingFang SC",sans-serif';
+    ctx.fillStyle = '#9fb2dd';
+    ctx.fillText('按 1 → 我是抓捕者（WASD 移动，空格抓）', W / 2, H / 2 + H * 0.04);
+    ctx.fillText('按 2 → 我是逃跑者（右侧方向键）', W / 2, H / 2 + H * 0.04 + 26);
+  }else if(G.state === 'playing'){
+    ctx.fillStyle = 'rgba(8,12,22,.75)';
+    roundRect(W / 2 - 42, 8, 84, 34, 10); ctx.fill();
+    ctx.fillStyle = G.time <= 20 ? '#ff7a72' : '#dfe8ff';
+    ctx.font = '900 22px "PingFang SC",sans-serif';
+    ctx.fillText(String(Math.ceil(G.time)), W / 2, 32);
+  }else if(G.state === 'duel' && G.duel){
+    drawFbDuel();
+  }else if(G.state === 'over'){
+    ctx.fillStyle = 'rgba(6,9,16,.92)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = G.result === 'chaser' ? '#ffd76b' : '#7af0d0';
+    ctx.font = '900 ' + Math.max(22, W * 0.055) + 'px "PingFang SC",sans-serif';
+    ctx.fillText(G.result === 'chaser' ? '抓 到 了 ！' : '成 功 逃 脱 ！', W / 2, H / 2 - 16);
+    ctx.fillStyle = '#9fb2dd'; ctx.font = '600 15px "PingFang SC",sans-serif';
+    ctx.fillText('按 R 再来一局', W / 2, H / 2 + 34);
+  }
+  ctx.restore();
+}
+
+function drawFbDuel(){
+  const d = G.duel;
+  ctx.fillStyle = 'rgba(5,8,14,.97)'; ctx.fillRect(0, 0, W, H);
+  const portrait = H > W;
+  const pad = 8, gp = 8, top = 34;
+  const panelRects = portrait
+    ? [
+        { x: pad, y: top, w: W - pad * 2, h: (H - top - pad - gp) / 2 },
+        { x: pad, y: top + (H - top - pad - gp) / 2 + gp, w: W - pad * 2, h: (H - top - pad - gp) / 2 }
+      ]
+    : [
+        { x: pad, y: top, w: (W - pad * 2 - gp) / 2, h: H - top - pad },
+        { x: pad + (W - pad * 2 - gp) / 2 + gp, y: top, w: (W - pad * 2 - gp) / 2, h: H - top - pad }
+      ];
+
+  ctx.fillStyle = '#8b9ac0'; ctx.font = '600 12px "PingFang SC",sans-serif';
+  ctx.fillText('同时开打 · 谁先拼对谁先动 · ' + d.t.toFixed(1) + 's', W / 2, 22);
+
+  ['chaser', 'runner'].forEach(function(who, i){
+    const r = panelRects[i];
+    const color = who === 'chaser' ? '#ff5f6d' : '#35e0c0';
+    ctx.fillStyle = 'rgba(20,28,50,.95)';
+    roundRect(r.x, r.y, r.w, r.h, 14); ctx.fill();
+    ctx.strokeStyle = color + '88'; ctx.lineWidth = 1.5;
+    roundRect(r.x, r.y, r.w, r.h, 14); ctx.stroke();
+
+    ctx.fillStyle = color; ctx.font = '700 12px "PingFang SC",sans-serif';
+    ctx.fillText(who === 'chaser' ? '抓捕者' : '逃跑者', r.x + r.w / 2, r.y + 16);
+
+    const zhSize = Math.min(38, r.h * 0.15);
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 ' + zhSize + 'px "PingFang SC",sans-serif';
+    ctx.fillText(d.zh, r.x + r.w / 2, r.y + 18 + zhSize);
+
+    const typed = d.typed[who];
+    const slotW = Math.min(18, (r.w - 24) / Math.max(1, d.en.length) - 3);
+    const totalW = d.en.length * (slotW + 3) - 3;
+    let sx = r.x + (r.w - totalW) / 2;
+    const sy = r.y + 18 + zhSize + 12;
+    for(let k = 0; k < d.en.length; k++){
+      ctx.fillStyle = k < typed.length ? 'rgba(122,240,208,.2)' : 'rgba(255,255,255,.06)';
+      roundRect(sx, sy, slotW, slotW * 1.3, 4); ctx.fill();
+      if(k < typed.length){
+        ctx.fillStyle = '#d9fff4';
+        ctx.font = '800 ' + (slotW * 0.72) + 'px ui-monospace,monospace';
+        ctx.fillText(typed[k].toUpperCase(), sx + slotW / 2, sy + slotW * 1.0);
+      }
+      sx += slotW + 3;
+    }
+
+    const kbTop = sy + slotW * 1.3 + 10;
+    const kbH = r.y + r.h - 8 - kbTop;
+    const rowH = Math.max(16, Math.min(34, (kbH - 8) / 3));
+    KB_ROWS.forEach(function(row, ri){
+      const kw = Math.min(38, (r.w - 20 - (row.length - 1) * 3) / row.length);
+      const rowW = row.length * kw + (row.length - 1) * 3;
+      let kx = r.x + (r.w - rowW) / 2;
+      const ky = kbTop + ri * (rowH + 4);
+      for(let c = 0; c < row.length; c++){
+        const ch = row[c];
+        ctx.fillStyle = 'rgba(30,40,68,.95)';
+        roundRect(kx, ky, kw, rowH, 6); ctx.fill();
+        ctx.strokeStyle = 'rgba(140,170,255,.2)'; ctx.lineWidth = 1;
+        roundRect(kx, ky, kw, rowH, 6); ctx.stroke();
+        ctx.fillStyle = '#dfe7ff';
+        ctx.font = '700 ' + Math.min(14, rowH * 0.5) + 'px ui-monospace,monospace';
+        ctx.fillText(ch.toUpperCase(), kx + kw / 2, ky + rowH * 0.68);
+        fbKeys.push({ x: kx, y: ky, w: kw, h: rowH, who: who, ch: ch });
+        kx += kw + 3;
+      }
+    });
+  });
+}
+
+function fbHit(x, y){
+  for(let i = fbKeys.length - 1; i >= 0; i--){
+    const k = fbKeys[i];
+    if(x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h){
+      typeLetter(k.who, k.ch);
+      return true;
+    }
+  }
+  return false;
+}
+
+cv.addEventListener('pointerdown', function(e){
+  if(!G.overlayBroken || G.state !== 'duel') return;
+  const rect = cv.getBoundingClientRect();
+  fbHit(e.clientX - rect.left, e.clientY - rect.top);
+});
+
+/* ============================================================
+   启动
+   ============================================================ */
+buildKeyboards();
+layout();
+spawn();
+
+setTimeout(function(){
+  try{
+    const sr = startScreen.getBoundingClientRect();
+    const st = stage.getBoundingClientRect();
+    G.overlayBroken = (sr.height === 0) || (sr.top > st.top + 80) || (sr.bottom < st.top + 40);
+  }catch(e){ G.overlayBroken = false; }
+}, 700);
+
+updateTimerUI();
+setGrabButton();
+
+if(LEARNED_ALL.length < MIN_LEARNED || WORDS.length === 0){
+  G.state = 'blocked';
+  startScreen.classList.remove('show');
+  document.getElementById('blockScreen').classList.add('show');
+}else{
+  requestAnimationFrame(loop);
+}
+
+/* 若被首页以 iframe 内嵌，返回链接改为通知父页面（避免 iframe 内二次跳转） */
+(function(){
+  if(window.self === window.top) return;
+  Array.prototype.forEach.call(document.querySelectorAll('a[href="index.html"]'), function(a){
+    a.addEventListener('click', function(e){
+      e.preventDefault();
+      var action = a.getAttribute('data-wb') ? 'openWordbook' : 'closeGame';
+      try{ window.parent.postMessage({ type: action }, '*'); }catch(err){}
+    });
+  });
+})();
+
+/* 确保页面/iframe 获得键盘焦点，按键才能生效 */
+try{ window.focus(); }catch(e){}
+window.addEventListener('load', function(){ try{ window.focus(); }catch(e){} });
+document.addEventListener('pointerdown', function(){ try{ window.focus(); }catch(e){} });
+</script>
+</body>
+</html>

@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小恐龙单词闯关｜双人分屏</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif;}
+body{
+  background:#0f172a;color:#fff;
+  display:flex;flex-direction:column;align-items:center;
+  padding:10px;
+}
+.hud{
+  width:720px;display:flex;justify-content:space-between;
+  font-size:16px;font-weight:bold;margin-bottom:8px;
+}
+#s1{color:#38bdf8;}
+#s2{color:#fb923c;}
+.screen{
+  position:relative;width:720px;height:250px;
+  overflow:hidden;border-radius:12px;
+  background:linear-gradient(180deg,#bde9fb 0%,#e8f7ff 78%);
+  border:3px solid #2dd4bf;
+  margin-bottom:10px;
+}
+.screen.p2screen{border-color:#fb923c;}
+.ground{
+  position:absolute;left:0;bottom:0;width:100%;height:40px;
+  background:#3f3f46;
+  border-top:4px solid #22c55e;
+  background-image:repeating-linear-gradient(90deg,#52525b 0 18px,transparent 18px 36px);
+}
+.cloud{position:absolute;height:24px;background:#fff;border-radius:999px;opacity:.85;}
+.dino{
+  position:absolute;left:50px;bottom:40px;
+  width:38px;height:44px;
+  border-radius:10px 10px 4px 4px;
+  display:flex;justify-content:flex-end;align-items:flex-start;
+  z-index:10;
+}
+.dino.firing{filter:drop-shadow(0 0 8px #f97316);}
+.dino .flame{display:none;position:absolute;left:86%;top:50%;width:92px;height:46px;transform:translateY(-50%);pointer-events:none;z-index:9;}
+.dino.firing .flame{display:block;}
+.dino .flame::before{content:"";position:absolute;left:0;top:50%;width:100%;height:34px;transform:translateY(-50%);border-radius:50%;
+  background:radial-gradient(ellipse at 6% 50%, #fff6c0 0%, #ffb400 28%, #ff6a00 60%, rgba(255,60,0,0) 100%);
+  filter:blur(1px);animation:fireFlicker .16s infinite alternate;}
+.dino .flame::after{content:"";position:absolute;left:2px;top:50%;width:60%;height:20px;transform:translateY(-50%);border-radius:50%;
+  background:radial-gradient(ellipse at 10% 50%, #ffffff 0%, #ffe27a 52%, rgba(255,200,0,0) 100%);
+  animation:fireFlicker .12s infinite alternate-reverse;}
+@keyframes fireFlicker{from{transform:translateY(-50%) scaleX(1) scaleY(1);opacity:.85;}to{transform:translateY(-50%) scaleX(1.22) scaleY(.78);opacity:1;}}
+#d1{background:linear-gradient(180deg,#4ade80,#16a34a);border:2px solid #15803d;}
+#d2{background:linear-gradient(180deg,#fdba74,#ea580c);border:2px solid #c2410c;}
+.dino .eye{
+  width:7px;height:7px;background:#fff;border-radius:50%;
+  margin:7px 7px 0 0;position:relative;
+}
+.dino .eye::after{
+  content:"";position:absolute;right:1px;top:1px;
+  width:3px;height:3px;background:#111;border-radius:50%;
+}
+.obs{position:absolute;z-index:8;}
+.obs.cactus{background:#15803d;border:2px solid #14532d;border-radius:6px;}
+.obs.bird{background:#7c3aed;border:2px solid #5b21b6;border-radius:50% 50% 40% 40%;}
+.coin{
+  position:absolute;width:22px;height:22px;border-radius:50%;
+  background:radial-gradient(circle at 32% 30%,#fef08a,#eab308);
+  border:2px solid #ca8a04;
+  z-index:7;
+}
+.quiz{
+  position:absolute;inset:0;background:rgba(0,0,0,.85);
+  display:none;align-items:center;justify-content:center;z-index:20;
+}
+.quiz-panel{
+  position:relative;
+  background:#fff;color:#222;width:400px;
+  border-radius:14px;padding:12px;text-align:center;
+  border:2px solid #2dd4bf;
+  max-height:calc(100% - 14px);overflow-y:auto;
+}
+.quiz-word{font-size:22px;font-weight:bold;color:#0369a1;margin-bottom:2px;}
+.quiz-timer{position:absolute;top:8px;right:12px;font-size:13px;font-weight:800;color:#0369a1;letter-spacing:.5px;}
+.quiz-timer.low{color:#dc2626;animation:tmBlink .5s infinite alternate;}
+@keyframes tmBlink{from{opacity:1}to{opacity:.3}}
+.quiz-tip{font-size:12px;color:#666;margin-bottom:5px;}
+.opt{
+  padding:5px;margin:3px 0;background:#e5e7eb;
+  border-radius:8px;cursor:pointer;transition:.15s;
+  font-size:13px;
+}
+.opt:hover{background:#cbd5e1;}
+.quiz-msg{min-height:16px;margin-top:3px;font-size:12px;font-weight:bold;line-height:1.25;}
+.mask{
+  position:absolute;inset:0;background:rgba(0,0,0,.75);
+  display:none;align-items:center;justify-content:center;
+  flex-direction:column;z-index:25;
+  font-size:22px;font-weight:bold;
+}
+.mask small{font-size:14px;color:#9ca3af;margin-top:8px;}
+/* ===== 手机虚拟上下键 ===== */
+.tbtn{position:absolute;right:10px;bottom:46px;z-index:12;display:none;flex-direction:column;gap:10px;}
+@media (pointer:coarse){ .tbtn{display:flex;} }
+.tbtn button{
+  width:70px;height:70px;border-radius:50%;border:2px solid rgba(255,255,255,.55);
+  background:rgba(15,23,42,.5);color:#fff;font-size:16px;font-weight:900;
+  display:flex;align-items:center;justify-content:center;
+  touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer;
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+}
+.tbtn button:active{background:rgba(45,212,191,.55);}
+.over{
+  position:fixed;inset:0;background:rgba(0,0,0,.9);
+  display:none;align-items:center;justify-content:center;z-index:99;
+}
+.over-box{
+  background:#1f2937;padding:30px 40px;border-radius:14px;
+  text-align:center;border:2px solid #fcd34d;
+}
+button{
+  margin-top:16px;padding:10px 24px;border:none;border-radius:8px;
+  background:#2dd4bf;color:#0f172a;font-weight:bold;cursor:pointer;
+}
+button:hover{background:#14b8a6;}
+</style>
+</head>
+<body>
+
+<div id="gameWrap">
+<div style="width:720px;max-width:100%;display:flex;justify-content:flex-start;margin-bottom:8px;">
+  <a href="index.html" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:rgba(15,23,42,.85);color:#7af0d0;border:1px solid rgba(45,212,191,.4);font-size:13px;font-weight:700;text-decoration:none;">◀ 返回首页</a>
+</div>
+
+<div class="hud">
+  <div>P1｜分数 <span id="s1">0</span>　生命 <span id="l1">❤️❤️❤️</span>　里程 <span id="d1m">0</span>/4000</div>
+  <div>P2｜分数 <span id="s2">0</span>　生命 <span id="l2">❤️❤️❤️</span>　里程 <span id="d2m">0</span>/4000</div>
+</div>
+
+<div class="screen" id="scr1">
+  <div class="ground"></div>
+  <div class="dino" id="d1"><div class="eye"></div><div class="flame"></div></div>
+  <div class="quiz" id="q1">
+    <div class="quiz-panel">
+      <div class="quiz-word" id="w1"></div>
+      <div class="quiz-timer" id="tm1">⏱ 10 秒</div>
+      <div class="quiz-tip">按 1 / 2 / 3 / 4 选答案｜答对复活，答错扣 1 生命</div>
+      <div id="o1"></div>
+      <div class="quiz-msg" id="g1"></div>
+    </div>
+  </div>
+  <div class="mask" id="m1">💀 P1 阵亡<small>等待 P2 结束…</small></div>
+  <div class="tbtn" data-who="P1">
+    <button class="tj" aria-label="跳">跳</button>
+    <button class="td" aria-label="蹲">蹲</button>
+  </div>
+</div>
+
+<div class="screen p2screen" id="scr2">
+  <div class="ground"></div>
+  <div class="dino" id="d2"><div class="eye"></div><div class="flame"></div></div>
+  <div class="quiz" id="q2">
+    <div class="quiz-panel">
+      <div class="quiz-word" id="w2"></div>
+      <div class="quiz-timer" id="tm2">⏱ 10 秒</div>
+      <div class="quiz-tip">按 7 / 8 / 9 / 0 选答案｜答对复活，答错扣 1 生命</div>
+      <div id="o2"></div>
+      <div class="quiz-msg" id="g2"></div>
+    </div>
+  </div>
+  <div class="mask" id="m2">💀 P2 阵亡<small>等待 P1 结束…</small></div>
+  <div class="tbtn" data-who="P2">
+    <button class="tj" aria-label="跳">跳</button>
+    <button class="td" aria-label="蹲">蹲</button>
+  </div>
+</div>
+</div><!-- /gameWrap -->
+
+<div class="over" id="over">
+  <div class="over-box">
+    <h2 id="winner">🏆 结算</h2>
+    <p style="margin-top:12px;color:#9ca3af" id="fscore"></p>
+    <button onclick="restart()">再来一局</button>
+  </div>
+</div>
+
+<div id="blockScreen" style="display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;flex-direction:column;background:rgba(8,11,20,.97);color:#fff;padding:24px;text-align:center;gap:14px;">
+  <div style="font-size:26px;font-weight:900;">🦖 单词还不够哦</div>
+  <div style="font-size:14px;color:#9ca3af;line-height:2;max-width:520px;">
+    小恐龙闯关从单词本的「已背单词」中出题。<br>
+    请先返回首页，在单词本里把至少 <b style="color:#2dd4bf">10</b> 个单词标记为「已背」，再来挑战。
+  </div>
+  <a href="index.html" data-wb style="text-decoration:none;padding:12px 26px;border-radius:10px;background:#2dd4bf;color:#0f172a;font-weight:800;font-size:14px;">返回首页添加单词</a>
+</div>
+
+<script>
+/* ================= 单词库：来自「单词本」已背单词 ================= */
+const MIN_LEARNED = 10;
+const WB_KEY = 'wordzone_wordbook_v1';
+const SESSION_KEY = 'wordzone_session_words';
+
+function readLearnedAll(){
+  try{
+    const raw = localStorage.getItem(WB_KEY);
+    if(!raw) return [];
+    const d = JSON.parse(raw);
+    if(d && Array.isArray(d.learned)){
+      return d.learned.filter(function(w){ return w && w.en; }).map(function(w){
+        return { en: String(w.en), cn: String(w.cn == null ? '' : w.cn) };
+      });
+    }
+  }catch(e){}
+  return [];
+}
+function readSessionWords(){
+  try{
+    const raw = localStorage.getItem(SESSION_KEY);
+    if(!raw) return [];
+    const d = JSON.parse(raw);
+    if(d && Array.isArray(d.words)){
+      return d.words.filter(function(w){ return w && w.en; }).map(function(w){
+        return { en: String(w.en), cn: String(w.cn == null ? '' : w.cn) };
+      });
+    }
+  }catch(e){}
+  return [];
+}
+
+const LEARNED_ALL = readLearnedAll();
+const SESSION_WORDS = readSessionWords();
+// 出题目标池：优先用本次选词，否则用全部已背单词
+const wordList = (SESSION_WORDS.length ? SESSION_WORDS : LEARNED_ALL)
+  .map(function(w){ return { en: w.en, cn: w.cn }; });
+// 干扰项池：始终取全部已背单词，保证选项足够
+const distractorPool = LEARNED_ALL.length
+  ? LEARNED_ALL.map(function(w){ return { en: w.en, cn: w.cn }; })
+  : wordList;
+
+/* ================= 常量 ================= */
+const BOX_W = 720;
+const BOX_H = 250;
+const GROUND_H = 40;
+
+const BASE_SPEED = 260;
+const MAX_SPEED  = 520;
+const SPEED_RAMP = 0.10;
+
+/* 里程与喷火 */
+const MILE_TEST    = 2000;  // 到达该里程触发单词测试
+const MILE_END     = 4000;  // 先到该里程者获胜
+const FIRE_TIME    = 5;     // 喷火持续秒数
+const MILE_TEST_Q  = 3;     // 里程测试题数
+const QUIZ_TIME    = 10;    // 每题答题时限(秒)
+
+/* 起跳更快、上升更猛、下落更狠 */
+const GRAVITY_UP   = 2000;   // 上升段重力（越大上升越快）
+const GRAVITY_DOWN = 2200;   // 下落段重力
+const JUMP_V  = 560;         // 起跳初速度（越大第一下越爆发）
+const MAX_JUMPS = 2;         // 空中最多再跳一次
+
+/* ================= 两个玩家 ================= */
+const P1 = {
+  name:"P1",
+  screen: document.getElementById("scr1"),
+  dinoEl: document.getElementById("d1"),
+  quizEl: document.getElementById("q1"),
+  wordEl: document.getElementById("w1"),
+  optEl:  document.getElementById("o1"),
+  msgEl:  document.getElementById("g1"),
+  maskEl: document.getElementById("m1"),
+  scoreEl:document.getElementById("s1"),
+  lifeEl: document.getElementById("l1"),
+  distEl: document.getElementById("d1m"),
+  timerEl: document.getElementById("tm1"),
+  answerKeys: {"1":0,"2":1,"3":2,"4":3},
+  answerLabels: ["1","2","3","4"]
+};
+
+const P2 = {
+  name:"P2",
+  screen: document.getElementById("scr2"),
+  dinoEl: document.getElementById("d2"),
+  quizEl: document.getElementById("q2"),
+  wordEl: document.getElementById("w2"),
+  optEl:  document.getElementById("o2"),
+  msgEl:  document.getElementById("g2"),
+  maskEl: document.getElementById("m2"),
+  scoreEl:document.getElementById("s2"),
+  lifeEl: document.getElementById("l2"),
+  distEl: document.getElementById("d2m"),
+  timerEl: document.getElementById("tm2"),
+  answerKeys: {"7":0,"8":1,"9":2,"0":3},
+  answerLabels: ["7","8","9","0"]
+};
+
+const overEl = document.getElementById("over");
+const winnerEl = document.getElementById("winner");
+const fscoreEl = document.getElementById("fscore");
+
+/* ================= 初始化 ================= */
+function resetPlayer(p){
+  p.screen.querySelectorAll(".obs,.coin,.cloud").forEach(el=>el.remove());
+
+  p.dino = {x:50, y:0, vy:0, h:44};
+  p.speed = BASE_SPEED;
+  p.distance = 0;
+  p.score = 0;
+  p.lives = 3;
+  p.jumps = MAX_JUMPS;
+  p.obstacles = [];
+  p.coins = [];
+  p.clouds = [];
+  p.nextSpawn = 420;
+  p.nextCoin = 500;
+  p.paused = false;
+  p.dead = false;
+  p.crouch = false;
+  p.answering = false;
+  p.currentObs = null;
+  p.quizOptions = [];
+  p.quizAnswer = "";
+  p.quizMode = null;
+  p.mileTestDone = false;
+  p.fireT = 0;
+  p.testing = false;
+  p.testWords = null;
+  p.testIdx = 0;
+  p.testTotal = 0;
+  p.dinoEl.classList.remove("firing");
+  if(p.quizTimerId){ clearInterval(p.quizTimerId); p.quizTimerId = null; }
+  p.quizTimeLeft = 0;
+
+  p.quizEl.style.display = "none";
+  p.maskEl.style.display = "none";
+  p.dinoEl.style.height = "44px";
+  p.dinoEl.style.width = "38px";
+  p.dinoEl.style.bottom = GROUND_H + "px";
+  updateHUD(p);
+  buildClouds(p);
+}
+
+function buildClouds(p){
+  for(let i=0;i<3;i++){
+    const c = document.createElement("div");
+    c.className = "cloud";
+    c.style.width = (50 + Math.random()*40) + "px";
+    c.style.left = (100 + i*220) + "px";
+    c.style.top = (20 + Math.random()*60) + "px";
+    p.screen.appendChild(c);
+    p.clouds.push({el:c, x:100 + i*220});
+  }
+}
+
+function updateHUD(p){
+  p.scoreEl.innerText = p.score;
+  p.lifeEl.innerText = "❤️".repeat(Math.max(0,p.lives)) || "—";
+  if(p.distEl) p.distEl.innerText = Math.floor(p.distance) + (p.fireT > 0 ? " 🔥" : "");
+}
+
+function paintDino(p){
+  p.dinoEl.style.bottom = (GROUND_H + p.dino.y) + "px";
+  p.dinoEl.style.height = p.dino.h + "px";
+  p.dinoEl.style.width = (p.dino.h > 30 ? "38px" : "46px");
+}
+
+/* ================= 键盘 ================= */
+document.addEventListener("keydown", e=>{
+  const raw = e.key;
+  const k = raw.toLowerCase();
+
+  if(raw === "ArrowUp" || raw === "ArrowDown" || k === "w" || k === "s"){
+    e.preventDefault();
+  }
+
+  if(k === "w") doJump(P1);
+  if(k === "s") P1.crouch = true;
+  if(raw === "ArrowUp") doJump(P2);
+  if(raw === "ArrowDown") P2.crouch = true;
+
+  if(P1.paused && !P1.dead){
+    const idx = P1.answerKeys[raw];
+    if(idx !== undefined) answerQuestion(P1, idx);
+  }
+  if(P2.paused && !P2.dead){
+    const idx = P2.answerKeys[raw];
+    if(idx !== undefined) answerQuestion(P2, idx);
+  }
+});
+
+document.addEventListener("keyup", e=>{
+  const k = e.key.toLowerCase();
+  if(k === "s") P1.crouch = false;
+  if(k === "arrowdown") P2.crouch = false;
+});
+
+function doJump(p){
+  if(p.paused || p.dead) return;
+  if(p.jumps <= 0) return;
+  p.dino.vy = JUMP_V;
+  p.jumps--;
+  p.crouch = false;
+}
+
+/* ================= 生成 ================= */
+function spawnObstacle(p){
+  const isBird = p.distance > 160 && Math.random() < 0.32;
+  const el = document.createElement("div");
+  const o = {el, x:BOX_W, w:0, h:0, gy:0};
+
+  if(isBird){
+    o.w = 36; o.h = 26;
+    o.gy = GROUND_H + 28 + Math.random()*6;
+    el.className = "obs bird";
+  }else{
+    o.w = 26;
+    o.h = 34 + Math.random()*20;
+    o.gy = GROUND_H;
+    el.className = "obs cactus";
+  }
+
+  el.style.width = o.w + "px";
+  el.style.height = o.h + "px";
+  el.style.bottom = o.gy + "px";
+  el.style.left = o.x + "px";
+  p.screen.appendChild(el);
+  p.obstacles.push(o);
+}
+
+function spawnCoin(p){
+  const el = document.createElement("div");
+  el.className = "coin";
+  const gy = GROUND_H + 45 + Math.random()*60;
+  el.style.bottom = gy + "px";
+  el.style.left = BOX_W + "px";
+  p.screen.appendChild(el);
+  p.coins.push({el, x:BOX_W, gy, got:false});
+}
+
+/* ================= 碰撞 ================= */
+function hitRect(a,b){
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+function dinoRect(p){
+  const bp = GROUND_H + p.dino.y;
+  return {
+    left: p.dino.x,
+    right: p.dino.x + p.dinoEl.offsetWidth,
+    top: BOX_H - bp - p.dino.h,
+    bottom: BOX_H - bp
+  };
+}
+function obsRect(o){
+  return {
+    left: o.x, right: o.x + o.w,
+    top: BOX_H - o.gy - o.h,
+    bottom: BOX_H - o.gy
+  };
+}
+
+/* ================= 题目生成器 ================= */
+function makeQuestion(){
+  return makeQuestionFor(wordList[Math.floor(Math.random()*wordList.length)]);
+}
+function makeQuestionFor(target){
+  const seenCn = {};
+  const pool = distractorPool.filter(function(w){
+    if(w.cn === target.cn) return false;
+    if(seenCn[w.cn]) return false;
+    seenCn[w.cn] = true;
+    return true;
+  }).sort(function(){ return Math.random()-0.5; });
+  const wrong = pool.slice(0,3);
+  const opts = [...wrong.map(x=>x.cn), target.cn].sort(()=>Math.random()-0.5);
+  return { target: target, opts: opts, answer: target.cn };
+}
+function fillQuizUI(p, q){
+  p.quizOptions = q.opts;
+  p.quizAnswer = q.answer;
+  p.wordEl.innerText = q.target.en;
+  p.optEl.innerHTML = "";
+  q.opts.forEach(function(txt, i){
+    const d = document.createElement("div");
+    d.className = "opt";
+    d.innerText = p.answerLabels[i] + "．" + txt;
+    d.onclick = function(){ answerQuestion(p, i); };
+    p.optEl.appendChild(d);
+  });
+  p.quizEl.style.display = "flex";
+}
+
+/* 撞到障碍的即时答题：答对复活，答错扣命 */
+function openQuiz(p, ob){
+  p.currentObs = ob;
+  p.paused = true;
+  p.answering = false;
+  p.quizMode = "obstacle";
+  p.msgEl.innerText = "";
+  p.msgEl.style.color = "#16a34a";
+  fillQuizUI(p, makeQuestion());
+  startQuizTimer(p);
+}
+
+/* 里程测试：连考多题，全对获喷火 */
+function startMileTest(p){
+  p.mileTestDone = true;
+  p.testing = true;
+  p.paused = true;
+  p.answering = false;
+  p.quizMode = "mile";
+  p.currentObs = null;
+  p.testIdx = 0;
+  const n = Math.min(MILE_TEST_Q, Math.max(1, wordList.length));
+  const shuffled = wordList.slice().sort(function(){ return Math.random()-0.5; });
+  p.testWords = shuffled.slice(0, n);
+  p.testTotal = n;
+  showMileQuestion(p);
+}
+function showMileQuestion(p){
+  const q = makeQuestionFor(p.testWords[p.testIdx]);
+  p.msgEl.style.color = "#0369a1";
+  p.msgEl.innerText = "里程测试 " + (p.testIdx + 1) + "/" + p.testTotal + "｜全部答对可获喷火";
+  fillQuizUI(p, q);
+  startQuizTimer(p);
+}
+function endMileTest(p, success){
+  stopQuizTimer(p);
+  p.quizEl.style.display = "none";
+  p.quizMode = null;
+  p.testing = false;
+  p.answering = false;
+  p.testWords = null;
+  p.speed = BASE_SPEED;
+  p.jumps = MAX_JUMPS;
+  p.paused = false;
+  if(success){ grantFire(p); }
+}
+
+/* 喷火：清除前方障碍 + 撒大量金币 */
+function grantFire(p){
+  p.fireT = FIRE_TIME;
+  p.dinoEl.classList.add("firing");
+  p.obstacles.forEach(function(o){ o.el.remove(); });
+  p.obstacles = [];
+  for(let i = 0; i < 12; i++){
+    spawnBonusCoin(p, BOX_W + 40 + i * 46, GROUND_H + 40 + (i % 3) * 36);
+  }
+  updateHUD(p);
+}
+function spawnBonusCoin(p, x, gy){
+  const el = document.createElement("div");
+  el.className = "coin";
+  el.style.bottom = gy + "px";
+  el.style.left = x + "px";
+  p.screen.appendChild(el);
+  p.coins.push({ el: el, x: x, gy: gy, got: false });
+}
+
+function answerQuestion(p, idx){
+  if(!p.paused || p.answering || p.dead) return;
+  const txt = p.quizOptions[idx];
+  if(txt === undefined) return;
+  p.answering = true;
+  stopQuizTimer(p);
+  resolveQuiz(p, txt === p.quizAnswer, false);
+}
+
+/* 超时未作答：按答错处理 */
+function timeoutQuiz(p){
+  if(!p.paused || p.answering || p.dead) return;
+  p.answering = true;
+  stopQuizTimer(p);
+  resolveQuiz(p, false, true);
+}
+
+function resolveQuiz(p, correct, timedOut){
+  /* 里程测试：逐题作答，全对获喷火，答错/超时即失败 */
+  if(p.quizMode === "mile"){
+    if(correct){
+      p.testIdx++;
+      if(p.testIdx >= p.testTotal){
+        p.msgEl.innerText = "✅ 全部答对！喷火技能启动 🔥";
+        p.msgEl.style.color = "#16a34a";
+        setTimeout(function(){ endMileTest(p, true); }, 750);
+      }else{
+        p.msgEl.innerText = "✅ 正确，继续下一题";
+        p.msgEl.style.color = "#16a34a";
+        setTimeout(function(){ p.answering = false; showMileQuestion(p); }, 450);
+      }
+    }else{
+      p.msgEl.innerText = timedOut ? "⏰ 超时！本次里程测试未通过（无喷火）" : "❌ 答错，本次里程测试未通过（无喷火）";
+      p.msgEl.style.color = "#dc2626";
+      setTimeout(function(){ endMileTest(p, false); }, 750);
+    }
+    return;
+  }
+
+  /* 撞障碍即时答题 */
+  if(correct){
+    p.msgEl.innerText = "✅ 答对！复活继续";
+    p.score += 2;
+    updateHUD(p);
+    removeObs(p);
+    setTimeout(()=>{
+      p.quizEl.style.display = "none";
+      p.quizMode = null;
+      p.speed = BASE_SPEED;
+      p.jumps = MAX_JUMPS;
+      p.answering = false;
+      p.paused = false;
+    }, 500);
+  }else{
+    p.lives--;
+    updateHUD(p);
+    p.msgEl.innerText = timedOut ? "⏰ 超时，扣 1 点生命" : "❌ 答错了，扣 1 点生命";
+    p.msgEl.style.color = "#dc2626";
+    removeObs(p);
+    setTimeout(()=>{
+      p.quizEl.style.display = "none";
+      p.quizMode = null;
+      p.answering = false;
+      if(p.lives <= 0){
+        killPlayer(p);
+      }else{
+        p.speed = BASE_SPEED;
+        p.jumps = MAX_JUMPS;
+        p.paused = false;
+      }
+    }, 600);
+  }
+}
+
+/* ===== 答题倒计时（每题 QUIZ_TIME 秒） ===== */
+function startQuizTimer(p){
+  stopQuizTimer(p);
+  p.quizTimeLeft = QUIZ_TIME;
+  updateQuizTimerUI(p);
+  p.quizTimerId = setInterval(function(){
+    p.quizTimeLeft -= 0.1;
+    if(p.quizTimeLeft <= 0){
+      p.quizTimeLeft = 0;
+      updateQuizTimerUI(p);
+      stopQuizTimer(p);
+      timeoutQuiz(p);
+    }else{
+      updateQuizTimerUI(p);
+    }
+  }, 100);
+}
+function stopQuizTimer(p){
+  if(p.quizTimerId){ clearInterval(p.quizTimerId); p.quizTimerId = null; }
+}
+function updateQuizTimerUI(p){
+  if(!p.timerEl) return;
+  const sec = Math.max(0, Math.ceil(p.quizTimeLeft));
+  p.timerEl.innerText = "⏱ " + sec + " 秒";
+  p.timerEl.classList.toggle("low", sec <= 3);
+}
+
+function removeObs(p){
+  if(p.currentObs){
+    p.currentObs.el.remove();
+    p.obstacles = p.obstacles.filter(o=>o !== p.currentObs);
+    p.currentObs = null;
+  }
+}
+
+function killPlayer(p){
+  if(gameOver) return;
+  p.dead = true;
+  p.paused = true;
+  p.fireT = 0;
+  p.dinoEl.classList.remove("firing");
+  p.maskEl.style.display = "flex";
+  checkBothDead();
+}
+
+/* ================= 单人赛道更新 ================= */
+function updatePlayer(p, dt){
+  if(gameOver || p.paused || p.dead) return;
+
+  p.speed = Math.min(MAX_SPEED, BASE_SPEED + p.distance * SPEED_RAMP);
+  p.distance += p.speed * dt / 10;
+
+  /* 里程判定：先到 4000 结束；到 2000 触发单词测试 */
+  if(p.distance >= MILE_END){ endByMileage(p); return; }
+  if(!p.mileTestDone && p.distance >= MILE_TEST){ startMileTest(p); return; }
+
+  /* 喷火倒计时 */
+  if(p.fireT > 0){
+    p.fireT -= dt;
+    if(p.fireT <= 0){ p.fireT = 0; p.dinoEl.classList.remove("firing"); }
+  }
+
+  /* 上升轻、下落重的非对称重力 */
+  const g = (p.dino.vy > 0) ? GRAVITY_UP : GRAVITY_DOWN;
+  p.dino.vy -= g * dt;
+  p.dino.y += p.dino.vy * dt;
+
+  if(p.dino.y <= 0){
+    p.dino.y = 0;
+    p.dino.vy = 0;
+    p.jumps = MAX_JUMPS;
+  }
+
+  p.dino.h = (p.crouch && p.dino.y <= 0.01) ? 24 : 44;
+  paintDino(p);
+
+  const groundEl = p.screen.querySelector(".ground");
+  groundEl.style.backgroundPositionX = (-(p.distance * 10) % 36) + "px";
+
+  p.clouds.forEach(c=>{
+    c.x -= p.speed * 0.35 * dt;
+    if(c.x < -90) c.x = BOX_W + 60;
+    c.el.style.left = c.x + "px";
+  });
+
+  const move = p.speed * dt;
+
+  p.obstacles.forEach(o=>{
+    o.x -= move;
+    o.el.style.left = o.x + "px";
+  });
+  p.obstacles = p.obstacles.filter(o=>{
+    if(o.x + o.w < -30){ o.el.remove(); return false; }
+    return true;
+  });
+
+  /* 喷火：烧掉前方所有障碍 */
+  if(p.fireT > 0){
+    p.obstacles = p.obstacles.filter(function(o){
+      if(o.x + o.w > p.dino.x){ o.el.remove(); p.score += 1; return false; }
+      return true;
+    });
+  }
+
+  p.coins.forEach(c=>{
+    c.x -= move;
+    c.el.style.left = c.x + "px";
+  });
+  p.coins = p.coins.filter(c=>{
+    if(c.got || c.x < -30){ c.el.remove(); return false; }
+    return true;
+  });
+
+  p.nextSpawn -= move;
+  if(p.nextSpawn <= 0){
+    spawnObstacle(p);
+    p.nextSpawn = 330 + Math.random()*220;
+  }
+  p.nextCoin -= move;
+  if(p.nextCoin <= 0){
+    spawnCoin(p);
+    p.nextCoin = 380 + Math.random()*260;
+  }
+
+  const dr = dinoRect(p);
+  p.coins.forEach(c=>{
+    if(c.got) return;
+    const cr = {
+      left: c.x, right: c.x + 22,
+      top: BOX_H - c.gy - 22, bottom: BOX_H - c.gy
+    };
+    if(hitRect(dr, cr)){
+      c.got = true;
+      p.score += 3;
+      updateHUD(p);
+    }
+  });
+
+  for(const o of p.obstacles){
+    if(hitRect(dinoRect(p), obsRect(o))){
+      openQuiz(p, o);
+      break;
+    }
+  }
+
+  updateHUD(p);
+}
+
+/* ================= 结算 ================= */
+function checkBothDead(){
+  if(gameOver) return;
+  if(!(P1.dead && P2.dead)) return;
+  gameOver = true;
+  overEl.style.display = "flex";
+  if(P1.score > P2.score){
+    winnerEl.innerText = "🏆 P1 获胜（比分数）！";
+  }else if(P2.score > P1.score){
+    winnerEl.innerText = "🏆 P2 获胜（比分数）！";
+  }else{
+    winnerEl.innerText = "🤝 平局！";
+  }
+  fscoreEl.innerText = `P1 得分 ${P1.score}　｜　P2 得分 ${P2.score}`;
+}
+
+/* 里程先到 4000 者结束并获胜 */
+function endByMileage(p){
+  if(gameOver) return;
+  gameOver = true;
+  overEl.style.display = "flex";
+  winnerEl.innerText = "🏆 " + p.name + " 率先到达 4000 里程，获胜！";
+  fscoreEl.innerText = "P1 里程 " + Math.floor(P1.distance) + " · 得分 " + P1.score +
+    "　　P2 里程 " + Math.floor(P2.distance) + " · 得分 " + P2.score;
+}
+
+/* ================= 主循环 ================= */
+let lastTime = 0;
+let gameOver = false;
+
+function loop(now){
+  requestAnimationFrame(loop);
+
+  if(!lastTime) lastTime = now;
+  let dt = (now - lastTime) / 1000;
+  lastTime = now;
+  dt = Math.min(dt, 0.05);
+  if(dt <= 0) dt = 0.016;
+
+  updatePlayer(P1, dt);
+  updatePlayer(P2, dt);
+
+  if(!gameOver){
+    if(P1.distance >= MILE_END){ endByMileage(P1); }
+    else if(P2.distance >= MILE_END){ endByMileage(P2); }
+  }
+}
+
+function restart(){
+  overEl.style.display = "none";
+  gameOver = false;
+  resetPlayer(P1);
+  resetPlayer(P2);
+  lastTime = 0;
+}
+
+resetPlayer(P1);
+resetPlayer(P2);
+
+if(LEARNED_ALL.length < MIN_LEARNED || wordList.length === 0){
+  document.getElementById("blockScreen").style.display = "flex";
+}else{
+  requestAnimationFrame(loop);
+}
+
+/* 若被首页以 iframe 内嵌，返回链接改为通知父页面（避免 iframe 内二次跳转） */
+(function(){
+  if(window.self === window.top) return;
+  Array.prototype.forEach.call(document.querySelectorAll('a[href="index.html"]'), function(a){
+    a.addEventListener('click', function(e){
+      e.preventDefault();
+      var action = a.getAttribute('data-wb') ? 'openWordbook' : 'closeGame';
+      try{ window.parent.postMessage({ type: action }, '*'); }catch(err){}
+    });
+  });
+})();
+
+/* 确保页面/iframe 获得键盘焦点，按键才能生效 */
+try{ window.focus(); }catch(e){}
+window.addEventListener('load', function(){ try{ window.focus(); }catch(e){} });
+document.addEventListener('pointerdown', function(){ try{ window.focus(); }catch(e){} });
+
+/* ===== 手机自适应缩放 + 虚拟上下键 ===== */
+function applyMobileFit(){
+  var wrap = document.getElementById('gameWrap');
+  if(!wrap) return;
+  var vw = document.documentElement.clientWidth || window.innerWidth;
+  var s = Math.min(1, (vw - 8) / 720);
+  var h = wrap.offsetHeight;
+  if(s < 1){
+    wrap.style.transformOrigin = 'top center';
+    wrap.style.transform = 'scale(' + s + ')';
+    wrap.style.marginBottom = '-' + Math.round(h * (1 - s)) + 'px';
+  }else{
+    wrap.style.transform = '';
+    wrap.style.marginBottom = '';
+  }
+}
+function bindTouchBtn(el, down, up){
+  if(!el) return;
+  el.addEventListener('pointerdown', function(e){ e.preventDefault(); down(); });
+  var rel = function(){ if(up) up(); };
+  el.addEventListener('pointerup', rel);
+  el.addEventListener('pointercancel', rel);
+  el.addEventListener('pointerleave', rel);
+  el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tbtn'), function(box){
+  var who = box.getAttribute('data-who') === 'P2' ? P2 : P1;
+  bindTouchBtn(box.querySelector('.tj'), function(){ doJump(who); }, null);
+  bindTouchBtn(box.querySelector('.td'), function(){ who.crouch = true; }, function(){ who.crouch = false; });
+});
+window.addEventListener('resize', applyMobileFit);
+window.addEventListener('orientationchange', function(){ setTimeout(applyMobileFit, 120); });
+applyMobileFit();
+</script>
+</body>
+</html>
