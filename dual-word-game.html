@@ -109,6 +109,45 @@ body{
   -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
 }
 .tbtn button:active{background:rgba(45,212,191,.55);}
+/* ===== 竖屏：游戏下方左右两侧的独立按键栏 ===== */
+#padBar{display:none;width:100%;max-width:720px;justify-content:space-between;align-items:center;gap:16px;margin-top:6px;padding:0 4px;}
+#padBar .pad-group{display:flex;gap:14px;}
+#padBar button{
+  width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.55);
+  background:rgba(15,23,42,.5);color:#fff;font-size:16px;font-weight:900;
+  display:flex;align-items:center;justify-content:center;
+  touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer;
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+}
+#padBar button:active{background:rgba(45,212,191,.55);}
+#padBar .pg-p1 button{border-color:rgba(74,222,128,.7);}
+#padBar .pg-p2 button{border-color:rgba(251,146,60,.7);}
+#padBar.single{justify-content:center;}
+/* ===== 开始界面（选人数 → 选模式） ===== */
+.start-overlay{
+  position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 18%,#1e3a5f 0%,#0b1120 72%);color:#fff;padding:20px;
+}
+.start-box{
+  width:100%;max-width:420px;background:rgba(15,23,42,.92);border:2px solid rgba(45,212,191,.5);
+  border-radius:18px;padding:26px 22px 28px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5);
+}
+.start-logo{font-size:46px;line-height:1;}
+.start-title{font-size:22px;font-weight:900;margin:8px 0 4px;color:#7af0d0;}
+.start-sub{font-size:13px;color:#94a3b8;margin-bottom:22px;}
+.start-step{display:block;}
+.start-q{font-size:15px;font-weight:800;color:#e2e8f0;margin-bottom:14px;}
+.start-btns{display:flex;gap:14px;justify-content:center;}
+.start-btn{
+  flex:1;max-width:160px;margin-top:0;padding:18px 10px;border:2px solid rgba(45,212,191,.55);
+  border-radius:14px;background:rgba(45,212,191,.12);color:#e2fef7;
+  font-size:17px;font-weight:800;cursor:pointer;transition:.15s;
+}
+.start-btn:hover{background:rgba(45,212,191,.28);border-color:#2dd4bf;}
+.start-btn:active{transform:scale(.97);}
+.start-picked{margin-top:16px;font-size:13px;color:#7af0d0;min-height:16px;}
+.start-back{margin-top:16px;background:none;border:none;color:#94a3b8;font-size:13px;cursor:pointer;padding:6px;}
+.start-back:hover{color:#e2e8f0;background:none;}
 .over{
   position:fixed;inset:0;background:rgba(0,0,0,.9);
   display:none;align-items:center;justify-content:center;z-index:99;
@@ -132,8 +171,8 @@ button:hover{background:#14b8a6;}
 </div>
 
 <div class="hud">
-  <div>P1｜分数 <span id="s1">0</span>　生命 <span id="l1">❤️❤️❤️</span>　里程 <span id="d1m">0</span>/4000</div>
-  <div>P2｜分数 <span id="s2">0</span>　生命 <span id="l2">❤️❤️❤️</span>　里程 <span id="d2m">0</span>/4000</div>
+  <div>P1｜分数 <span id="s1">0</span>　生命 <span id="l1">❤️❤️❤️</span>　里程 <span id="d1m">0</span><span id="dt1">/4000</span></div>
+  <div id="hud2">P2｜分数 <span id="s2">0</span>　生命 <span id="l2">❤️❤️❤️</span>　里程 <span id="d2m">0</span><span id="dt2">/4000</span></div>
 </div>
 
 <div class="screen" id="scr1">
@@ -174,6 +213,43 @@ button:hover{background:#14b8a6;}
   </div>
 </div>
 </div><!-- /gameWrap -->
+
+<div id="padBar">
+  <div class="pad-group pg-p1" data-who="P1">
+    <button class="tj" aria-label="跳">跳</button>
+    <button class="td" aria-label="蹲">蹲</button>
+  </div>
+  <div class="pad-group pg-p2" data-who="P2">
+    <button class="tj" aria-label="跳">跳</button>
+    <button class="td" aria-label="蹲">蹲</button>
+  </div>
+</div>
+
+<div id="startScreen" class="start-overlay">
+  <div class="start-box">
+    <div class="start-logo">🦖</div>
+    <h1 class="start-title">小恐龙单词闯关</h1>
+    <p class="start-sub">选好人数和模式，开始冒险吧！</p>
+
+    <div class="start-step" id="stepPlayers">
+      <p class="start-q">① 选择游戏人数</p>
+      <div class="start-btns">
+        <button class="start-btn" data-players="1">单人</button>
+        <button class="start-btn" data-players="2">双人</button>
+      </div>
+    </div>
+
+    <div class="start-step" id="stepMode" style="display:none;">
+      <p class="start-q">② 选择游戏模式</p>
+      <div class="start-btns">
+        <button class="start-btn" data-mode="endless">无尽模式</button>
+        <button class="start-btn" data-mode="target">目标里程 4000</button>
+      </div>
+      <div class="start-picked" id="playersHint"></div>
+      <button class="start-back" id="startBack">← 返回上一步</button>
+    </div>
+  </div>
+</div>
 
 <div class="over" id="over">
   <div class="over-box">
@@ -295,6 +371,16 @@ const P2 = {
 const overEl = document.getElementById("over");
 const winnerEl = document.getElementById("winner");
 const fscoreEl = document.getElementById("fscore");
+
+/* ================= 开始界面 & 游戏配置 ================= */
+const startScreenEl = document.getElementById("startScreen");
+const stepPlayersEl = document.getElementById("stepPlayers");
+const stepModeEl = document.getElementById("stepMode");
+const playersHintEl = document.getElementById("playersHint");
+const hud2El = document.getElementById("hud2");
+
+// 人数(1/2) 与 模式("endless" 无尽 / "target" 目标里程)
+const gameConfig = { players: 1, mode: "target" };
 
 /* ================= 初始化 ================= */
 function resetPlayer(p){
@@ -680,8 +766,8 @@ function updatePlayer(p, dt){
   p.speed = Math.min(MAX_SPEED, BASE_SPEED + p.distance * SPEED_RAMP);
   p.distance += p.speed * dt / 10;
 
-  /* 里程判定：先到 4000 结束；到 2000 触发单词测试 */
-  if(p.distance >= MILE_END){ endByMileage(p); return; }
+  /* 里程判定：目标模式先到 4000 结束；到 2000 触发单词测试 */
+  if(gameConfig.mode === "target" && p.distance >= MILE_END){ endByMileage(p); return; }
   if(!p.mileTestDone && p.distance >= MILE_TEST){ startMileTest(p); return; }
 
   /* 喷火倒计时 */
@@ -779,27 +865,37 @@ function updatePlayer(p, dt){
 /* ================= 结算 ================= */
 function checkBothDead(){
   if(gameOver) return;
-  if(!(P1.dead && P2.dead)) return;
+  var allDead = (gameConfig.players === 2) ? (P1.dead && P2.dead) : P1.dead;
+  if(!allDead) return;
   gameOver = true;
   overEl.style.display = "flex";
-  if(P1.score > P2.score){
-    winnerEl.innerText = "🏆 P1 获胜（比分数）！";
-  }else if(P2.score > P1.score){
-    winnerEl.innerText = "🏆 P2 获胜（比分数）！";
+  if(gameConfig.players === 2){
+    if(P1.score > P2.score){
+      winnerEl.innerText = "🏆 P1 获胜（比分数）！";
+    }else if(P2.score > P1.score){
+      winnerEl.innerText = "🏆 P2 获胜（比分数）！";
+    }else{
+      winnerEl.innerText = "🤝 平局！";
+    }
+    fscoreEl.innerText = `P1 得分 ${P1.score}　｜　P2 得分 ${P2.score}`;
   }else{
-    winnerEl.innerText = "🤝 平局！";
+    winnerEl.innerText = "💀 游戏结束";
+    fscoreEl.innerText = "得分 " + P1.score + "　·　里程 " + Math.floor(P1.distance);
   }
-  fscoreEl.innerText = `P1 得分 ${P1.score}　｜　P2 得分 ${P2.score}`;
 }
 
-/* 里程先到 4000 者结束并获胜 */
+/* 里程先到 4000 者结束并获胜（仅目标里程模式） */
 function endByMileage(p){
   if(gameOver) return;
   gameOver = true;
   overEl.style.display = "flex";
   winnerEl.innerText = "🏆 " + p.name + " 率先到达 4000 里程，获胜！";
-  fscoreEl.innerText = "P1 里程 " + Math.floor(P1.distance) + " · 得分 " + P1.score +
-    "　　P2 里程 " + Math.floor(P2.distance) + " · 得分 " + P2.score;
+  if(gameConfig.players === 2){
+    fscoreEl.innerText = "P1 里程 " + Math.floor(P1.distance) + " · 得分 " + P1.score +
+      "　　P2 里程 " + Math.floor(P2.distance) + " · 得分 " + P2.score;
+  }else{
+    fscoreEl.innerText = "里程 " + Math.floor(P1.distance) + " · 得分 " + P1.score;
+  }
 }
 
 /* ================= 主循环 ================= */
@@ -816,11 +912,11 @@ function loop(now){
   if(dt <= 0) dt = 0.016;
 
   updatePlayer(P1, dt);
-  updatePlayer(P2, dt);
+  if(gameConfig.players === 2) updatePlayer(P2, dt);
 
-  if(!gameOver){
+  if(!gameOver && gameConfig.mode === "target"){
     if(P1.distance >= MILE_END){ endByMileage(P1); }
-    else if(P2.distance >= MILE_END){ endByMileage(P2); }
+    else if(gameConfig.players === 2 && P2.distance >= MILE_END){ endByMileage(P2); }
   }
 }
 
@@ -828,17 +924,66 @@ function restart(){
   overEl.style.display = "none";
   gameOver = false;
   resetPlayer(P1);
-  resetPlayer(P2);
+  if(gameConfig.players === 2) resetPlayer(P2);
   lastTime = 0;
 }
 
-resetPlayer(P1);
-resetPlayer(P2);
+/* 根据所选人数与模式开始游戏 */
+function startGame(players, mode){
+  gameConfig.players = players;
+  gameConfig.mode = mode;
+
+  var isTwo = (players === 2);
+  document.getElementById("scr2").style.display = isTwo ? "" : "none";
+  hud2El.style.display = isTwo ? "" : "none";
+  var padP2 = document.querySelector("#padBar .pg-p2");
+  if(padP2) padP2.style.display = isTwo ? "" : "none";
+  var padBar = document.getElementById("padBar");
+  if(padBar) padBar.classList.toggle("single", !isTwo);
+
+  var tgt = (mode === "target") ? "/4000" : " / ∞";
+  document.getElementById("dt1").innerText = tgt;
+  document.getElementById("dt2").innerText = tgt;
+
+  startScreenEl.style.display = "none";
+  overEl.style.display = "none";
+
+  resetPlayer(P1);
+  if(isTwo) resetPlayer(P2);
+
+  gameOver = false;
+  lastTime = 0;
+  applyMobileFit();
+  requestAnimationFrame(loop);
+}
+
+/* 绑定开始界面：先选人数，再选模式 */
+(function bindStartUI(){
+  var picked = 1;
+  Array.prototype.forEach.call(document.querySelectorAll("#stepPlayers .start-btn"), function(btn){
+    btn.addEventListener("click", function(){
+      picked = parseInt(btn.getAttribute("data-players"), 10) || 1;
+      playersHintEl.innerText = "已选：" + (picked === 2 ? "双人" : "单人") + " · 请选择模式";
+      stepPlayersEl.style.display = "none";
+      stepModeEl.style.display = "block";
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#stepMode .start-btn"), function(btn){
+    btn.addEventListener("click", function(){
+      startGame(picked, btn.getAttribute("data-mode"));
+    });
+  });
+  document.getElementById("startBack").addEventListener("click", function(){
+    stepModeEl.style.display = "none";
+    stepPlayersEl.style.display = "block";
+  });
+})();
 
 if(LEARNED_ALL.length < MIN_LEARNED || wordList.length === 0){
   document.getElementById("blockScreen").style.display = "flex";
+  startScreenEl.style.display = "none";
 }else{
-  requestAnimationFrame(loop);
+  startScreenEl.style.display = "flex";
 }
 
 /* 若被首页以 iframe 内嵌，返回链接改为通知父页面（避免 iframe 内二次跳转） */
@@ -863,8 +1008,26 @@ function applyMobileFit(){
   var wrap = document.getElementById('gameWrap');
   if(!wrap) return;
   var vw = document.documentElement.clientWidth || window.innerWidth;
-  var s = Math.min(1, (vw - 8) / 720);
+  var vh = document.documentElement.clientHeight || window.innerHeight;
+  var touch = (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
+
+  var portrait = vh >= vw;            // 竖屏
+  var padBar = document.getElementById('padBar');
+  var showPad = touch && portrait;    // 竖屏触屏：按键移到游戏下方左右两侧
+  if(padBar) padBar.style.display = showPad ? 'flex' : 'none';
+
+  // 屏幕内虚拟键：仅触屏且横屏时保留（竖屏改用下方按键栏）
+  Array.prototype.forEach.call(document.querySelectorAll('.tbtn'), function(b){
+    b.style.display = (touch && !portrait) ? 'flex' : 'none';
+  });
+
+  var padH = showPad ? (Math.max(padBar.offsetHeight || 0, 64) + 8) : 0;
   var h = wrap.offsetHeight;
+  var availW = vw - 8;
+  var availH = vh - 20 - padH;        // body 上下各 10px 内边距 + 底部按键栏
+  // 同时受宽度和高度约束，横屏也能完整显示
+  var s = Math.min(1, availW / 720, availH / h);
+
   if(s < 1){
     wrap.style.transformOrigin = 'top center';
     wrap.style.transform = 'scale(' + s + ')';
@@ -883,7 +1046,7 @@ function bindTouchBtn(el, down, up){
   el.addEventListener('pointerleave', rel);
   el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 }
-Array.prototype.forEach.call(document.querySelectorAll('.tbtn'), function(box){
+Array.prototype.forEach.call(document.querySelectorAll('.tbtn, #padBar .pad-group'), function(box){
   var who = box.getAttribute('data-who') === 'P2' ? P2 : P1;
   bindTouchBtn(box.querySelector('.tj'), function(){ doJump(who); }, null);
   bindTouchBtn(box.querySelector('.td'), function(){ who.crouch = true; }, function(){ who.crouch = false; });
