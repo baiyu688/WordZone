@@ -115,7 +115,20 @@ button { font-family: inherit; cursor: pointer; border: none; outline: none; }
   display: flex; align-items: center; justify-content: center;
   color: #5a5a6e; font-weight: 600;
 }
-.hit-line { position: absolute; left: 0; right: 0; bottom: 14%; height: 3px; background: rgba(180,140,200,.35); z-index: 2; }
+/* 点击区间中心线：落在判定窗口（86% 高度 ±18%）的正中间 */
+.hit-line {
+  position: absolute; left: 0; right: 0; bottom: calc(30% - 1.5px); height: 3px;
+  z-index: 4; pointer-events: none;
+  background: linear-gradient(90deg, rgba(214,120,180,0), rgba(214,120,180,.95) 18%, rgba(214,120,180,.95) 82%, rgba(214,120,180,0));
+  box-shadow: 0 0 10px rgba(214,120,180,.45);
+}
+.hit-line::after {
+  content: "点击线";
+  position: absolute; right: 8px; top: -19px;
+  font-size: 11px; font-weight: 600; color: #b35a72;
+  background: rgba(255,255,255,.82); padding: 1px 8px; border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(150,150,200,.25);
+}
 .combo-badge {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
   font-size: 48px; font-weight: 800; color: rgba(255,180,200,.6); pointer-events: none;

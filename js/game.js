@@ -149,10 +149,12 @@
       const opts = isVersus ? { mountEl: player.container } : {};
       // 答题后需点击"开始"才继续（WordCard 内处理）
       window.WordCard.show(word, s.bankKey, label, opts).then(ok => {
-        // 无论对错都消耗一次复活机会并继续
-        if (s.mode === "coop") s.sharedLife--;
-        else player.life--;
-        if (!ok) s.newWrong.push(word);
+        // 答对不扣复活次数，答错才扣；答错记入错题本
+        if (!ok) {
+          if (s.mode === "coop") s.sharedLife--;
+          else player.life--;
+          s.newWrong.push(word);
+        }
         s.totalMiss++;
         this._updateStats();
         // 恢复前先清理判定点附近/危险区的方块，保证答题点「开始」后方块离点击点有反应距离

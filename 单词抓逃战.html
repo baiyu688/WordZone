@@ -265,12 +265,12 @@
     <div class="roles">
       <button class="role-card" data-role="chaser">
         <div class="name"><span class="dot red"></span>（左边）我是抓捕者</div>
-        <div class="desc">追上去，靠近后按「抓」（电脑按空格）。拼词赢了才有抓捕时机。</div>
+        <div class="desc">追上去，靠近后按「抓」发起拼词；拼赢就能抓住他。</div>
         <div class="keys">左侧方向键 / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</div>
       </button>
       <button class="role-card" data-role="runner">
         <div class="name"><span class="dot cyan"></span>（右边）我是逃跑者</div>
-        <div class="desc">躲开追捕。被抓住的瞬间拼词赢他，就能加速脱身。</div>
+        <div class="desc">躲开抓捕；对方按「抓」时拼赢他，就能加速甩开。</div>
         <div class="keys">右侧方向键 / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 移动</div>
       </button>
     </div>
@@ -278,9 +278,9 @@
       <button class="btn" id="swapRolesBtn" type="button" style="padding:10px 26px;border-radius:12px;cursor:pointer;font-weight:800;">🔄 换一换</button>
     </div>
     <div class="rule">
-      抓捕者靠近 → 按「抓」<span id="captureHint">（电脑按空格）</span>→ <b>两人同时在自己的虚拟键盘上打出中文对应的英文</b> → <b>谁先拼完谁先动</b><br>
-      抓捕者先拼完：3.5 秒内再按一次「抓」即抓住；逃跑者先拼完：获得 3 秒加速、抓捕者减速。<br>
-      逃跑者撑满 90 秒即逃脱成功。手机横屏两人各按一侧最顺手，电脑也能用鼠标点屏幕键盘。
+      ① 靠近后按「抓」<span id="captureHint">（电脑按空格）</span>→ <b>两人同时拼同一个单词</b>，谁先拼完谁占优。<br>
+      ② 抓捕者先拼完：3.5 秒内再按「抓」即抓住；逃跑者先拼完：加速 3 秒、抓捕者减速。<br>
+      ③ 单次拼词限 20 秒，没人拼完则本次作废；逃跑者撑满 90 秒即逃脱成功。手机横屏每人按一侧键盘最顺手。
     </div>
   </div>
 
@@ -975,11 +975,11 @@ function startGame(role){
 const ROLE_META = {
   chaser: {
     label: '抓捕者', dot: 'dot red', tag: '抓',
-    desc: '追上去，靠近后按「抓」（电脑按空格）。拼词赢了才有抓捕时机。'
+    desc: '追上去，靠近后按「抓」发起拼词；拼赢就能抓住他。'
   },
   runner: {
     label: '逃跑者', dot: 'dot cyan', tag: '逃',
-    desc: '躲开追捕。被抓住的瞬间拼词赢他，就能加速脱身。'
+    desc: '躲开抓捕；对方按「抓」时拼赢他，就能加速甩开。'
   }
 };
 

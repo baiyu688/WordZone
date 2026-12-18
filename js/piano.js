@@ -105,9 +105,10 @@
       });
       const judgeWindow = this.container.clientHeight * 0.18;
       if (best && bestDist < judgeWindow) {
+        // 命中后立即移除方块，不在界面上残留图案
         best.hit = true;
-        best.el.style.opacity = 0.4;
-        best.el.style.transform = "scale(0.9)";
+        best.el.remove();
+        this.blocks = this.blocks.filter(b => b !== best);
         this.score += 10 + Math.floor(this.combo / 5) * 2;
         this.combo++;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
