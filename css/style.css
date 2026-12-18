@@ -117,7 +117,7 @@ button { font-family: inherit; cursor: pointer; border: none; outline: none; }
 }
 /* 点击区间中心线：落在判定窗口（86% 高度 ±18%）的正中间 */
 .hit-line {
-  position: absolute; left: 0; right: 0; bottom: calc(30% - 1.5px); height: 3px;
+  position: absolute; left: 0; right: 0; bottom: calc(28% - 1.5px); height: 3px;
   z-index: 4; pointer-events: none;
   background: linear-gradient(90deg, rgba(214,120,180,0), rgba(214,120,180,.95) 18%, rgba(214,120,180,.95) 82%, rgba(214,120,180,0));
   box-shadow: 0 0 10px rgba(214,120,180,.45);

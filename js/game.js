@@ -94,17 +94,91 @@
         buildPlayer("玩家B", p2Wrap, ["h","j","k","l"], ["H","J","K","L"], 4, statPos);
       }
 
-      // 启动音频（若有）
+      // 准备音频（旋律模式下作为出块与音画同步的时间基准）
       if (song.audioUrl) {
-        try {
-          const audio = new Audio(song.audioUrl);
-          audio.play().catch(() => {});
-          state.audio = audio;
-        } catch (e) {}
+        try { state.audio = new Audio(song.audioUrl); } catch (e) {}
       }
 
-      state.players.forEach(p => p.engine.start());
-      this._updateStats();
+      const startAll = () => {
+        state.players.forEach(p => p.engine.start());
+        this._updateStats();
+      };
+
+      if (state.audio && window.Melody) {
+        // 分析歌曲旋律，按节拍/音高生成谱面后按谱面出块
+        this._loadingOverlay(true, "正在分析旋律…");
+        window.Melody.analyze(song.audioUrl)
+          .then(pattern => {
+            if (this.state !== state) return;
+            this._loadingOverlay(false);
+            if (!pattern || pattern.length < 4) throw new Error("生成的谱面过少");
+            state.melodyMode = true;
+            state.pattern = pattern;
+            state.players.forEach(p => { p.engine.autoSpawn = false; p.engine.steadySpeed = true; });
+            if (state.audio) state.audio.play().catch(() => {});
+            startAll();
+            this._startMelody(pattern);
+          })
+          .catch(err => {
+            if (this.state !== state) return;
+            this._loadingOverlay(false);
+            console.warn("旋律分析失败，回退为随机出块：", err);
+            if (state.audio) state.audio.play().catch(() => {});
+            startAll();
+          });
+      } else {
+        if (state.audio) state.audio.play().catch(() => {});
+        startAll();
+      }
+    },
+
+    // 分析/加载遮罩
+    _loadingOverlay(show, text) {
+      const playArea = document.getElementById("playArea");
+      if (!playArea) return;
+      let el = document.getElementById("melodyLoad");
+      if (show) {
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "melodyLoad";
+          el.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.78);z-index:30;font-weight:700;color:#6a4a9a;font-size:15px;text-align:center;padding:20px";
+          playArea.appendChild(el);
+        }
+        el.textContent = text || "加载中…";
+      } else if (el) {
+        el.remove();
+      }
+    },
+
+    // 旋律调度：按谱面时间提前 travelTime 生成方块，使方块到达判定线时刚好是音符时刻
+    _startMelody(pattern) {
+      const s = this.state;
+      s.melodyRunning = true;
+      const sched = s.players.map(p => ({ engine: p.engine, idx: 0 }));
+      const tick = () => {
+        if (!s.melodyRunning || !s.audio) return;
+        const t = s.audio.currentTime;
+        sched.forEach((sc, i) => {
+          const p = s.players[i];
+          if (p.finished) return;
+          const travel = sc.engine.getTravelTime();
+          while (sc.idx < pattern.length && pattern[sc.idx].t - travel <= t) {
+            const b = pattern[sc.idx];
+            const track = Math.min(sc.engine.trackCount - 1, Math.floor((b.track / 4) * sc.engine.trackCount));
+            sc.engine.spawnAt(track);
+            sc.idx++;
+          }
+        });
+        s.melodyRAF = requestAnimationFrame(tick);
+      };
+      tick();
+    },
+
+    _stopMelody() {
+      const s = this.state;
+      if (!s) return;
+      s.melodyRunning = false;
+      if (s.melodyRAF) { cancelAnimationFrame(s.melodyRAF); s.melodyRAF = 0; }
     },
 
     _updateStats() {
@@ -143,7 +217,9 @@
       // 竞技：只暂停失误方、弹窗只覆盖该玩家半屏，互不影响；协作/单人：整局暂停
       if (isVersus) player.engine.pause();
       else s.players.forEach(p => p.engine.pause());
-      if (!isVersus && s.audio) s.audio.pause();
+      // 旋律模式下音频是出块时钟，答题时一并暂停以保证音画同步
+      const pauseAudio = s.audio && (!isVersus || s.melodyMode);
+      if (pauseAudio) s.audio.pause();
 
       const word = window.WordCard.pickWord(s.bankKey);
       const opts = isVersus ? { mountEl: player.container } : {};
@@ -161,7 +237,7 @@
         // 恢复：竞技只恢复失误方，其他恢复全部
         if (isVersus) { if (!player.finished) { player.engine.clearDangerZone(); player.engine.resume(); } }
         else s.players.forEach(p => { if (!p.finished) { p.engine.clearDangerZone(); p.engine.resume(); } });
-        if (!isVersus && s.audio) s.audio.play().catch(() => {});
+        if (pauseAudio) s.audio.play().catch(() => {});
       });
     },
 
@@ -177,6 +253,7 @@
     _checkAllEnd() {
       const s = this.state;
       if (s.players.every(p => p.finished)) {
+        this._stopMelody();
         if (s.audio) { s.audio.pause(); s.audio = null; }
         this._showResult();
       }
@@ -219,6 +296,7 @@
     quit() {
       const s = this.state;
       if (!s) return;
+      this._stopMelody();
       s.players.forEach(p => { p.engine.unbind(); p.engine.stop(); });
       if (s.audio) { s.audio.pause(); s.audio = null; }
       this.state = null;

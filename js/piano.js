@@ -25,6 +25,9 @@
       // 复活后渐恢复
       this.speedScale = 1;
       this.accelerating = false;
+      // 旋律谱面模式：关闭自动随机出块，改由外部按谱面 spawnAt 生成；固定速度保证音画同步
+      this.autoSpawn = opts.autoSpawn !== false;
+      this.steadySpeed = !!opts.steadySpeed;
       this.resumePending = false;     // 答题后等待玩家重击失误块
       this.pendingBlock = null;
       this.pendingTrack = null;
@@ -127,9 +130,10 @@
       this.opts.onMiss && this.opts.onMiss(this);
     }
 
-    _spawn() {
+    _spawn(trackIdx) {
       const h = this.container.clientHeight;
-      const trackIdx = Math.floor(Math.random() * this.trackCount);
+      if (trackIdx == null) trackIdx = Math.floor(Math.random() * this.trackCount);
+      trackIdx = ((trackIdx % this.trackCount) + this.trackCount) % this.trackCount;
       const blockH = h * 0.12;
       const el = document.createElement("div");
       el.className = "block";
@@ -138,6 +142,19 @@
       el.style.top = (-blockH) + "px";
       this.tracks[trackIdx].el.appendChild(el);
       this.blocks.push({ track: trackIdx, y: -blockH, h: blockH, hit: false, missed: false, el });
+    }
+
+    // 旋律模式：按谱面在指定轨道生成方块
+    spawnAt(trackIdx) {
+      if (!this.running || this.paused) return;
+      this._spawn(trackIdx);
+    }
+
+    // 方块从顶部落到判定线（底边到 86% 高度）所需秒数，用于音画同步预生成
+    getTravelTime() {
+      const h = this.container.clientHeight;
+      const speed = (this.opts.speed || 1) * (this.speedScale || 1);
+      return speed > 0 ? (h * 0.86) / speed : 0;
     }
 
     start() {
@@ -213,9 +230,9 @@
       if (this.pendingTrack != null) this.tracks[this.pendingTrack].keyEl.style.boxShadow = "";
       this.lastMissBlock = null;
       this.resumePending = false;
-      // 从低速开始，3 秒内线性加速回正常
-      this.speedScale = 0.3;
-      this.accelerating = true;
+      // 从低速开始，3 秒内线性加速回正常；旋律模式保持匀速以维持同步
+      if (this.steadySpeed) { this.speedScale = 1; this.accelerating = false; }
+      else { this.speedScale = 0.3; this.accelerating = true; }
       this.paused = false;
       this.lastFrame = performance.now();
       this._loop();
@@ -238,14 +255,17 @@
       this.lastFrame = now;
       this.elapsed = (now - this.startTime) / 1000;
 
-      // 渐恢复加速
-      if (this.accelerating) {
+      // 渐恢复加速（旋律模式固定速度，保证与音乐同步）
+      if (this.steadySpeed) {
+        this.speedScale = 1;
+        this.accelerating = false;
+      } else if (this.accelerating) {
         this.speedScale = Math.min(1, this.speedScale + dt / 3);
         if (this.speedScale >= 1) this.accelerating = false;
       }
 
-      // 生成块（暂停/等待重击时不生成）
-      if (now - this.startTime - this.lastSpawn > this.opts.density / Math.max(0.4, this.speedScale)) {
+      // 生成块（旋律模式由谱面驱动；暂停/等待重击时不生成）
+      if (this.autoSpawn && now - this.startTime - this.lastSpawn > this.opts.density / Math.max(0.4, this.speedScale)) {
         this._spawn();
         this.lastSpawn = now - this.startTime;
       }
