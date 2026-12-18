@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>马卡龙钢琴块·单词复活版</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap" id="app">
+
+  <!-- 主页面 -->
+  <section id="homePage" class="card">
+    <h1 class="title">🎹 马卡龙钢琴块 · 单词复活版</h1>
+    <p class="subtitle">弹错或漏弹触发单词题，答对即可复活继续～</p>
+
+    <div class="menu-grid">
+      <div class="menu-item" data-mode="single" style="background:var(--pink)">
+        <h3>👤 单人闯关</h3>
+        <p>按曲目等级逐关挑战</p>
+      </div>
+      <div class="menu-item" data-mode="coop" style="background:var(--blue)">
+        <h3>👥 双人协作</h3>
+        <p>分工弹奏，共享复活</p>
+      </div>
+      <div class="menu-item" data-mode="versus" style="background:var(--green)">
+        <h3>⚔️ 双人竞技</h3>
+        <p>同屏竞速，各自计分</p>
+      </div>
+    </div>
+
+    <div class="row" style="margin:14px 0">
+      <span class="muted">单词本：</span>
+      <button class="btn blue" id="bank4Btn">四级词库</button>
+      <button class="btn purple" id="bank6Btn">六级词库</button>
+      <span class="tag" id="bankTag">四级</span>
+    </div>
+
+    <div class="row" style="margin:10px 0">
+      <button class="btn ghost" id="songBtn">🎵 选择曲目</button>
+      <button class="btn ghost" id="wrongBtn">📝 错题本</button>
+      <button class="btn ghost" id="importBtn">📥 导入本地MP3</button>
+      <input type="file" id="fileInput" accept="audio/*" class="hidden">
+    </div>
+
+    <div class="row" style="margin-top:18px">
+      <button class="btn primary big" id="startBtn">立即开始</button>
+    </div>
+    <p class="muted" style="text-align:center;margin-top:8px">默认：单人模式 + 四级词库</p>
+  </section>
+
+  <!-- 曲目选择页 -->
+  <section id="songPage" class="card hidden">
+    <h2 class="title">🎵 选择曲目</h2>
+    <div id="songList"></div>
+    <div class="row" style="margin-top:14px">
+      <span class="muted">难度（块速）：</span>
+      <input type="range" id="speedRange" min="2" max="10" step="0.5" value="4">
+      <span id="speedVal" class="tag">4</span>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="songBackBtn">返回</button>
+    </div>
+  </section>
+
+  <!-- 错题本页 -->
+  <section id="wrongPage" class="card hidden">
+    <h2 class="title">📝 错题本</h2>
+    <p class="subtitle">答对一次自动移除；可手动移除</p>
+    <div class="word-list" id="wrongList"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="wrongBackBtn">返回</button>
+      <button class="btn ghost" id="wrongClearBtn">清空错题本</button>
+    </div>
+  </section>
+
+  <!-- 弹奏页 -->
+  <section id="gamePage" class="hidden">
+    <div class="game-header">
+      <button class="btn ghost" id="quitBtn" style="padding:6px 12px;font-size:13px">退出</button>
+      <div class="stat" id="statBar">分数 <b id="scoreEl">0</b> · 连击 <b id="comboEl">0</b> · 复活 <b id="lifeEl">3</b></div>
+      <div class="muted" id="songNameEl"></div>
+    </div>
+    <div class="play-area" id="playArea">
+      <div class="tracks" id="tracks"></div>
+      <div class="hit-line"></div>
+      <div class="combo-badge hidden" id="comboBadge"></div>
+    </div>
+  </section>
+
+  <!-- 结算页 -->
+  <section id="resultPage" class="card hidden">
+    <div class="result-box">
+      <h2 id="resultTitle">🎉 通关</h2>
+      <div class="score" id="resultScore">0</div>
+      <ul id="resultDetail"></ul>
+      <div class="row">
+        <button class="btn primary" id="retryBtn">重试本曲</button>
+        <button class="btn" id="homeBtn">返回主页</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- 单词卡片弹层（动态注入） -->
+<div id="cardRoot"></div>
+
+<script src="js/data/words.js"></script>
+<script src="js/wordlogic.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/wordcard.js"></script>
+<script src="js/piano.js"></script>
+<script src="js/game.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

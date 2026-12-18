@@ -274,6 +274,9 @@
         <div class="keys">右侧方向键 / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 移动</div>
       </button>
     </div>
+    <div style="margin-top:14px;text-align:center">
+      <button class="btn" id="swapRolesBtn" type="button" style="padding:10px 26px;border-radius:12px;cursor:pointer;font-weight:800;">🔄 换一换</button>
+    </div>
     <div class="rule">
       抓捕者靠近 → 按「抓」（电脑按空格）→ <b>两人同时在自己的虚拟键盘上打出中文对应的英文</b> → <b>谁先拼完谁先动</b><br>
       抓捕者先拼完：3.5 秒内再按一次「抓」即抓住；逃跑者先拼完：获得 3 秒加速、抓捕者减速。<br>
@@ -385,8 +388,12 @@ function layout(){
 }
 
 function spawn(){
-  chaser.x = W * 0.10; chaser.y = H * 0.90; chaser.face = -0.6;
-  runner.x = W * 0.90; runner.y = H * 0.16; runner.face = Math.PI * 0.8;
+  // 左位置固定由 WASD/左摇杆控制，右位置固定由方向键/右摇杆控制；
+  // swapped 时把「抓捕者 / 逃跑者」两个身份在左右位置间对调。
+  const leftE = G.swapped ? runner : chaser;
+  const rightE = G.swapped ? chaser : runner;
+  leftE.x = W * 0.10; leftE.y = H * 0.90; leftE.face = -0.6;
+  rightE.x = W * 0.90; rightE.y = H * 0.16; rightE.face = Math.PI * 0.8;
   clampEntity(chaser); clampEntity(runner);
 }
 
@@ -454,7 +461,8 @@ const G = {
   shakeT: 0,
   toastT: 0,
   overlayBroken: false,
-  userRole: 'chaser'
+  userRole: 'chaser',
+  swapped: false
 };
 
 const keys = new Set();
@@ -689,17 +697,21 @@ function update(dt){
   if(keys.has('ArrowLeft')) rx -= 1;
   if(keys.has('ArrowRight')) rx += 1;
 
+  const leftE = G.swapped ? runner : chaser;
+  const rightE = G.swapped ? chaser : runner;
   if(cx || cy){
     const len = Math.hypot(cx, cy);
-    const sp = chaser.base * G.chaserBoost * dt;
-    moveEntity(chaser, cx / len * sp, cy / len * sp);
-    chaser.face = Math.atan2(cy, cx);
+    const boost = (leftE === chaser) ? G.chaserBoost : G.runnerBoost;
+    const sp = leftE.base * boost * dt;
+    moveEntity(leftE, cx / len * sp, cy / len * sp);
+    leftE.face = Math.atan2(cy, cx);
   }
   if(rx || ry){
     const len = Math.hypot(rx, ry);
-    const sp = runner.base * G.runnerBoost * dt;
-    moveEntity(runner, rx / len * sp, ry / len * sp);
-    runner.face = Math.atan2(ry, rx);
+    const boost = (rightE === chaser) ? G.chaserBoost : G.runnerBoost;
+    const sp = rightE.base * boost * dt;
+    moveEntity(rightE, rx / len * sp, ry / len * sp);
+    rightE.face = Math.atan2(ry, rx);
   }
 
   setGrabButton();
@@ -955,6 +967,74 @@ function startGame(role){
   resetRound();
 }
 
+/* ============================================================
+   角色身份「换一换」：左右两个位置的角色身份与对应方向盘互换
+   左位置固定用 WASD/左摇杆，右位置固定用方向键/右摇杆；
+   swapped 只交换「抓捕者 / 逃跑者」这两个身份所在的左右位置。
+   ============================================================ */
+const ROLE_META = {
+  chaser: {
+    label: '抓捕者', dot: 'dot red', tag: '抓',
+    desc: '追上去，靠近后按「抓」（电脑按空格）。拼词赢了才有抓捕时机。'
+  },
+  runner: {
+    label: '逃跑者', dot: 'dot cyan', tag: '逃',
+    desc: '躲开追捕。被抓住的瞬间拼词赢他，就能加速脱身。'
+  }
+};
+
+function syncRoleCard(card, role, side){
+  if(!card) return;
+  const m = ROLE_META[role];
+  card.dataset.role = role;
+  const name = card.querySelector('.name');
+  if(name) name.innerHTML = '<span class="' + m.dot + '"></span>（' + side + '）我是' + m.label;
+  const desc = card.querySelector('.desc');
+  if(desc) desc.textContent = m.desc;
+}
+
+function syncPanel(panel, role){
+  if(!panel) return;
+  const m = ROLE_META[role];
+  panel.className = 'panel ' + role;
+  panel.dataset.who = role;
+  const pn = panel.querySelector('.pname');
+  if(pn) pn.innerHTML = '<span class="' + m.dot + '"></span>' + m.label;
+}
+
+function updateRoleUI(){
+  const leftRole = G.swapped ? 'runner' : 'chaser';
+  const rightRole = G.swapped ? 'chaser' : 'runner';
+  const mL = ROLE_META[leftRole], mR = ROLE_META[rightRole];
+
+  // 顶部 HUD 左右身份标签（键位组随位置固定，不交换）
+  const chips = document.querySelectorAll('.hud-top .chip');
+  if(chips[0]){
+    if(chips[0].children[0]) chips[0].children[0].className = mL.dot;
+    if(chips[0].children[1]) chips[0].children[1].textContent = mL.label;
+    const kbL = chips[0].querySelector('kbd'); if(kbL) kbL.textContent = 'WASD';
+  }
+  if(chips[1]){
+    if(chips[1].children[0]) chips[1].children[0].className = mR.dot;
+    if(chips[1].children[1]) chips[1].children[1].textContent = mR.label;
+    const kbR = chips[1].querySelector('kbd'); if(kbR) kbR.textContent = '↑←↓→';
+  }
+
+  // 手机双摇杆上的「抓 / 逃」标签
+  const tL = document.querySelector('#stickL .stick-tag'); if(tL) tL.textContent = mL.tag;
+  const tR = document.querySelector('#stickR .stick-tag'); if(tR) tR.textContent = mR.tag;
+
+  // 开始页两张角色卡片（左=左位置，右=右位置）
+  const cards = document.querySelectorAll('.role-card');
+  syncRoleCard(cards[0], leftRole, '左边');
+  syncRoleCard(cards[1], rightRole, '右边');
+
+  // 对决面板（左=左位置，右=右位置）
+  const ps = document.querySelectorAll('.panel');
+  syncPanel(ps[0], leftRole);
+  syncPanel(ps[1], rightRole);
+}
+
 function endGame(winner){
   G.state = 'over';
   G.result = winner;
@@ -1085,6 +1165,13 @@ document.getElementById('roleBtn').addEventListener('click', function(){
   overScreen.classList.remove('show');
   startScreen.classList.add('show');
   G.state = 'menu';
+});
+
+document.getElementById('swapRolesBtn').addEventListener('click', function(){
+  ensureAudio();
+  G.swapped = !G.swapped;
+  updateRoleUI();
+  beep(660, .06, 'triangle', .05);
 });
 
 window.addEventListener('keydown', function(e){
@@ -1252,6 +1339,7 @@ cv.addEventListener('pointerdown', function(e){
 buildKeyboards();
 layout();
 spawn();
+updateRoleUI();
 
 setTimeout(function(){
   try{
