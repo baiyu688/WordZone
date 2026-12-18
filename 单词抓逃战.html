@@ -250,11 +250,11 @@
   </div>
 
   <!-- ===== 手机版：左右双摇杆移动 ===== -->
-  <div class="stick-wrap stick-left">
+  <div class="stick-wrap stick-left" id="stickWrapL">
     <div class="joystick" id="stickL"><div class="knob"></div><span class="stick-tag">抓</span></div>
     <button id="grabBtn">抓</button>
   </div>
-  <div class="stick-wrap stick-right">
+  <div class="stick-wrap stick-right" id="stickWrapR">
     <div class="joystick" id="stickR"><div class="knob"></div><span class="stick-tag">逃</span></div>
   </div>
 
@@ -278,7 +278,7 @@
       <button class="btn" id="swapRolesBtn" type="button" style="padding:10px 26px;border-radius:12px;cursor:pointer;font-weight:800;">🔄 换一换</button>
     </div>
     <div class="rule">
-      抓捕者靠近 → 按「抓」（电脑按空格）→ <b>两人同时在自己的虚拟键盘上打出中文对应的英文</b> → <b>谁先拼完谁先动</b><br>
+      抓捕者靠近 → 按「抓」<span id="captureHint">（电脑按空格）</span>→ <b>两人同时在自己的虚拟键盘上打出中文对应的英文</b> → <b>谁先拼完谁先动</b><br>
       抓捕者先拼完：3.5 秒内再按一次「抓」即抓住；逃跑者先拼完：获得 3 秒加速、抓捕者减速。<br>
       逃跑者撑满 90 秒即逃脱成功。手机横屏两人各按一侧最顺手，电脑也能用鼠标点屏幕键盘。
     </div>
@@ -1033,6 +1033,13 @@ function updateRoleUI(){
   const ps = document.querySelectorAll('.panel');
   syncPanel(ps[0], leftRole);
   syncPanel(ps[1], rightRole);
+
+  // 「抓」按钮跟随抓捕者所在的一侧（左/右）；抓键提示同步
+  const grab = document.getElementById('grabBtn');
+  const targetWrap = document.getElementById(G.swapped ? 'stickWrapR' : 'stickWrapL');
+  if(grab && targetWrap && grab.parentNode !== targetWrap) targetWrap.appendChild(grab);
+  const capHint = document.getElementById('captureHint');
+  if(capHint) capHint.textContent = G.swapped ? '（电脑按回车）' : '（电脑按空格）';
 }
 
 function endGame(winner){
@@ -1184,10 +1191,12 @@ window.addEventListener('keydown', function(e){
     if(e.code === 'Digit1' || e.code === 'Numpad1' || e.code === 'KeyJ'){ e.preventDefault(); startGame('chaser'); return; }
     if(e.code === 'Digit2' || e.code === 'Numpad2'){ e.preventDefault(); startGame('runner'); return; }
   }
-  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code) >= 0) e.preventDefault();
+  if(['Space','Enter','NumpadEnter','Slash','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code) >= 0) e.preventDefault();
   if(e.repeat) return;
   keys.add(e.code);
-  if(e.code === 'KeyJ' || e.code === 'Space') pressCapture();
+  // 抓键跟随抓捕者所在侧：默认（抓捕者在左）空格/J；换一换后（抓捕者在右）回车/斜杠
+  const capKeys = G.swapped ? ['Enter','NumpadEnter','Slash'] : ['Space','KeyJ'];
+  if(capKeys.indexOf(e.code) >= 0) pressCapture();
 });
 
 window.addEventListener('keyup', function(e){ keys.delete(e.code); });
