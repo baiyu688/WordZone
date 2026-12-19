@@ -29,10 +29,9 @@
       // 复活后渐恢复
       this.speedScale = 1;
       this.accelerating = false;
-      // 长按方块状态：activeHolds 记录正在被按住的轨道；holdPointer 记录触摸手指
+      // 长按方块状态：activeHolds 记录正在被按住的轨道；pointers 记录每根手指/指针
       this.activeHolds = {};   // trackIdx -> 正在被按住的长按方块
-      this.holdPointer = {};   // pointerId -> trackIdx（鼠标/笔按住映射）
-      this.touchMap = {};      // touch.identifier -> trackIdx（多点触摸按住映射）
+      this.pointers = {};      // pointerId / touch.identifier -> trackIdx（每个触点独立）
       // 旋律谱面模式：关闭自动随机出块，改由外部按谱面 spawnAt 生成；固定速度保证音画同步
       this.autoSpawn = opts.autoSpawn !== false;
       this.steadySpeed = !!opts.steadySpeed;
@@ -85,64 +84,74 @@
         if (idx >= 0) this.release(idx);
       };
       window.addEventListener("keyup", this._keyUpHandler);
-      // 鼠标/笔：用 pointerdown 处理（触摸交给下方 touch 事件，避免重复触发）
-      this._pointerHandler = (e) => {
-        if (!this.running) return;
-        if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
-        const target = e.target.closest(".track-key");
-        if (!target) return;
-        e.preventDefault();
-        const idx = +target.dataset.track;
-        this.holdPointer[e.pointerId] = idx;
-        this.press(idx);
-      };
-      this.container.addEventListener("pointerdown", this._pointerHandler);
-      this._pointerUpHandler = (e) => {
-        const idx = this.holdPointer[e.pointerId];
-        if (idx != null) { this.release(idx); delete this.holdPointer[e.pointerId]; }
-      };
-      window.addEventListener("pointerup", this._pointerUpHandler);
-      window.addEventListener("pointercancel", this._pointerUpHandler);
-      // 多点触摸：逐触点处理，平板/手机两人可同时按住不同轨道
-      this._touchStartHandler = (e) => {
-        if (!this.running) return;
-        const list = e.changedTouches || [];
-        let hitTrackKey = false;
-        for (let i = 0; i < list.length; i++) {
-          const tc = list[i];
-          const el = tc.target && tc.target.closest ? tc.target.closest(".track-key") : null;
-          if (!el) continue;
-          hitTrackKey = true;
-          const idx = +el.dataset.track;
-          this.touchMap[tc.identifier] = idx;
+
+      // 鼠标 / 笔 / 触摸统一走 Pointer Events：每根手指有独立 pointerId，
+      // 两人同时按不同琴键时各自独立触发，不会被后来的手指覆盖，
+      // 也避免同一次按下被 pointer 和 touch 各判一次（会多判一次「点空」失误）。
+      if (window.PointerEvent) {
+        this._pointerDownHandler = (e) => {
+          if (!this.running) return;
+          const target = e.target && e.target.closest ? e.target.closest(".track-key") : null;
+          if (!target) return; // 单词卡片等其它区域不拦截，保证 click 正常
+          if (this.pointers[e.pointerId] != null) return;
+          e.preventDefault();
+          const idx = +target.dataset.track;
+          this.pointers[e.pointerId] = idx;
           this.press(idx);
-        }
-        // 仅当真正触摸到游戏琴键时才阻止默认行为；触摸其它区域（如竞技模式局部挂载的
-        // 单词卡片选项）不拦截，否则会阻止浏览器合成 click 事件，表现为「点单词没反应」
-        if (hitTrackKey) e.preventDefault();
-      };
-      this.container.addEventListener("touchstart", this._touchStartHandler, { passive: false });
-      this._touchEndHandler = (e) => {
-        const list = e.changedTouches || [];
-        for (let i = 0; i < list.length; i++) {
-          const tc = list[i];
-          const idx = this.touchMap[tc.identifier];
-          if (idx != null) { this.release(idx); delete this.touchMap[tc.identifier]; }
-        }
-      };
-      this.container.addEventListener("touchend", this._touchEndHandler);
-      this.container.addEventListener("touchcancel", this._touchEndHandler);
+        };
+        this.container.addEventListener("pointerdown", this._pointerDownHandler, { passive: false });
+        this._pointerEndHandler = (e) => {
+          const idx = this.pointers[e.pointerId];
+          if (idx == null) return;
+          delete this.pointers[e.pointerId];
+          this.release(idx);
+        };
+        window.addEventListener("pointerup", this._pointerEndHandler);
+        window.addEventListener("pointercancel", this._pointerEndHandler);
+      } else {
+        // 老浏览器（无 Pointer Events）退回触摸事件，同样按 identifier 逐指处理
+        this._touchStartHandler = (e) => {
+          if (!this.running) return;
+          const list = e.changedTouches || [];
+          let hitTrackKey = false;
+          for (let i = 0; i < list.length; i++) {
+            const tc = list[i];
+            const el = tc.target && tc.target.closest ? tc.target.closest(".track-key") : null;
+            if (!el) continue;
+            hitTrackKey = true;
+            const idx = +el.dataset.track;
+            this.pointers[tc.identifier] = idx;
+            this.press(idx);
+          }
+          if (hitTrackKey) e.preventDefault();
+        };
+        this.container.addEventListener("touchstart", this._touchStartHandler, { passive: false });
+        this._touchEndHandler = (e) => {
+          const list = e.changedTouches || [];
+          for (let i = 0; i < list.length; i++) {
+            const tc = list[i];
+            const idx = this.pointers[tc.identifier];
+            if (idx != null) { this.release(idx); delete this.pointers[tc.identifier]; }
+          }
+        };
+        this.container.addEventListener("touchend", this._touchEndHandler);
+        this.container.addEventListener("touchcancel", this._touchEndHandler);
+      }
     }
 
     unbind() {
       window.removeEventListener("keydown", this._keyHandler);
       window.removeEventListener("keyup", this._keyUpHandler);
-      window.removeEventListener("pointerup", this._pointerUpHandler);
-      window.removeEventListener("pointercancel", this._pointerUpHandler);
-      this.container.removeEventListener("pointerdown", this._pointerHandler);
-      this.container.removeEventListener("touchstart", this._touchStartHandler);
-      this.container.removeEventListener("touchend", this._touchEndHandler);
-      this.container.removeEventListener("touchcancel", this._touchEndHandler);
+      if (this._pointerDownHandler) {
+        this.container.removeEventListener("pointerdown", this._pointerDownHandler);
+        window.removeEventListener("pointerup", this._pointerEndHandler);
+        window.removeEventListener("pointercancel", this._pointerEndHandler);
+      }
+      if (this._touchStartHandler) {
+        this.container.removeEventListener("touchstart", this._touchStartHandler);
+        this.container.removeEventListener("touchend", this._touchEndHandler);
+        this.container.removeEventListener("touchcancel", this._touchEndHandler);
+      }
     }
 
     press(trackIdx) {
@@ -469,7 +478,7 @@
       this.blocks.forEach(b => b.el.remove());
       this.blocks = [];
       this.activeHolds = {};
-      this.holdPointer = {};
+      this.pointers = {};
       if (this.pendingHint) { this.pendingHint.remove(); this.pendingHint = null; }
     }
   }

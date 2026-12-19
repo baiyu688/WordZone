@@ -17,6 +17,7 @@
       document.getElementById("wrongPage").classList.add("hidden");
       document.getElementById("resultPage").classList.add("hidden");
       document.getElementById("gamePage").classList.remove("hidden");
+      document.body.classList.add("playing");
       document.getElementById("songNameEl").textContent = song.name + (mode === "single" ? " · 单人" : mode === "coop" ? " · 双人协作" : " · 双人竞技");
 
       const playArea = document.getElementById("playArea");
@@ -30,6 +31,9 @@
         totalMiss: 0,
         newWrong: [],
         audio: null,
+        audioIntent: false,   // 已经请求过正式播放（用于解除手势解锁的暂停动作）
+        audioActive: false,   // 音乐确实在播放
+        audioHolders: null,   // 正在答题、把音乐暂停住的玩家
         config
       };
       this.state = state;
@@ -93,8 +97,15 @@
 
       // 准备音频（旋律模式下作为出块与音画同步的时间基准）
       if (song.audioUrl) {
-        try { state.audio = new Audio(song.audioUrl); } catch (e) {}
+        try {
+          state.audio = new Audio(song.audioUrl);
+          state.audio.preload = "auto";
+        } catch (e) {}
       }
+      // 此刻还在用户点击「开始」的手势里：先静音解锁一次。
+      // 手机浏览器只允许在手势内起播，等旋律分析完（fetch + 解码，数秒后）再 play
+      // 就会被拦截，表现就是「音乐有时有、有时没有」。
+      this._unlockAudio(state);
 
       const startAll = () => {
         state.players.forEach(p => p.engine.start());
@@ -109,10 +120,11 @@
         state.pattern = null;
         state.players.forEach(p => { p.engine.autoSpawn = true; p.engine.steadySpeed = false; });
       };
+      state.fallbackRandom = fallbackRandom;
 
       const startRandom = (reason) => {
         fallbackRandom(reason);
-        if (state.audio) { try { state.audio.play().catch(() => {}); } catch (e) {} }
+        this._startAudio();
         startAll();
       };
 
@@ -146,15 +158,10 @@
             startAll();
             this._startMelody(pattern);
             // 备用③：音频无法播放时旋律时钟不走 → 自动切随机
-            if (state.audio) {
-              const playRet = state.audio.play();
-              if (playRet && playRet.catch) {
-                playRet.catch(() => {
-                  if (this.state !== state) return;
-                  fallbackRandom("音频无法播放");
-                });
-              }
-            }
+            this._startAudio(() => {
+              if (this.state !== state) return;
+              fallbackRandom("音频无法播放");
+            });
           })
           .catch(err => {
             if (this.state !== state || settled) return;
@@ -165,9 +172,69 @@
           });
       } else {
         // 无音乐/浏览器不支持时，直接随机出块
-        if (state.audio) { try { state.audio.play().catch(() => {}); } catch (e) {} }
+        this._startAudio();
         startAll();
       }
+    },
+
+    // 借用「开始」点击手势先静音起播一次再暂停：解锁后异步 play() 才不会被手机浏览器拦截
+    _unlockAudio(state) {
+      const audio = state.audio;
+      if (!audio) return;
+      const restore = () => { try { audio.volume = 1; } catch (e) {} };
+      try {
+        audio.volume = 0;
+        const ret = audio.play();
+        const done = () => {
+          // 旋律分析比解锁更快时，游戏可能已经在放了，此时不能再暂停
+          if (state.audioIntent) { restore(); return; }
+          try { audio.pause(); audio.currentTime = 0; } catch (e) {}
+          restore();
+        };
+        if (ret && ret.then) ret.then(done, restore); else done();
+      } catch (e) { restore(); }
+    },
+
+    // 正式起播：成功才算「音乐在跑」，失败回调给调用方做兜底
+    _startAudio(onFail) {
+      const s = this.state;
+      if (!s || !s.audio) return;
+      s.audioIntent = true;
+      let ret = null;
+      try { ret = s.audio.play(); } catch (e) { ret = null; }
+      if (ret && ret.then) {
+        ret.then(() => { s.audioActive = true; }, () => {
+          s.audioActive = false;
+          onFail && onFail();
+        });
+      } else {
+        s.audioActive = true;
+      }
+    },
+
+    // 答题时暂停音乐：按玩家登记，避免两人同时答题时先答完的一方把音乐放起来
+    _holdAudio(label) {
+      const s = this.state;
+      if (!s || !s.audio || !s.audioActive) return false;
+      if (s.mode === "versus" && !s.melodyMode) return false; // 竞技随机模式：音乐当背景音不打断
+      s.audioHolders = s.audioHolders || new Set();
+      s.audioHolders.add(label);
+      s.audio.pause();
+      return true;
+    },
+
+    // 答题结束恢复音乐：仍有玩家在答题就保持暂停
+    _releaseAudio(label) {
+      const s = this.state;
+      if (!s || !s.audio || !s.audioHolders || !s.audioHolders.has(label)) return;
+      s.audioHolders.delete(label);
+      if (s.audioHolders.size) return;
+      if (!s.audioActive) return;
+      // 在点击「开始」的手势里起播才不会被拦截
+      this._startAudio(() => {
+        // 仍被拦截时旋律时钟走不动 → 回退随机出块，避免整局卡死
+        if (s.melodyMode && s.fallbackRandom) s.fallbackRandom("音乐恢复失败");
+      });
     },
 
     // 分析/加载遮罩
@@ -255,9 +322,9 @@
       // 竞技：只暂停失误方、弹窗只覆盖该玩家半屏，互不影响；协作/单人：整局暂停
       if (isVersus) player.engine.pause();
       else s.players.forEach(p => p.engine.pause());
-      // 旋律模式下音频是出块时钟，答题时一并暂停以保证音画同步
-      const pauseAudio = s.audio && (!isVersus || s.melodyMode);
-      if (pauseAudio) s.audio.pause();
+      // 答题期间暂停音乐（旋律模式下音频就是出块时钟）；按玩家登记，
+      // 两人同时答题时谁先答完都不会把音乐抢着放起来
+      const audioHeld = this._holdAudio(label);
 
       const word = window.WordCard.pickWord(s.bankKey);
       const opts = isVersus ? { mountEl: player.container } : {};
@@ -275,7 +342,7 @@
         // 恢复：竞技只恢复失误方，其他恢复全部
         if (isVersus) { if (!player.finished) { player.engine.clearDangerZone(); player.engine.resume(); } }
         else s.players.forEach(p => { if (!p.finished) { p.engine.clearDangerZone(); p.engine.resume(); } });
-        if (pauseAudio) s.audio.play().catch(() => {});
+        if (audioHeld) this._releaseAudio(label);
       });
     },
 
@@ -301,6 +368,7 @@
       const s = this.state;
       document.getElementById("gamePage").classList.add("hidden");
       document.getElementById("resultPage").classList.remove("hidden");
+      document.body.classList.remove("playing");
       const allPassed = s.players.every(p => p.engine.missCount >= 0 && p.finished);
       const totalScore = s.players.reduce((a, p) => a + (p.engine.score || 0), 0);
       const totalMiss = s.totalMiss;
@@ -338,6 +406,7 @@
       s.players.forEach(p => { p.engine.unbind(); p.engine.stop(); });
       if (s.audio) { s.audio.pause(); s.audio = null; }
       this.state = null;
+      document.body.classList.remove("playing");
       document.getElementById("gamePage").classList.add("hidden");
       document.getElementById("homePage").classList.remove("hidden");
     }

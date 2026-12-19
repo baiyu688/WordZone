@@ -87,7 +87,11 @@ button { font-family: inherit; cursor: pointer; border: none; outline: none; }
 .menu-item p { font-size: 13px; color: var(--soft); }
 
 /* 弹奏页 */
-#gamePage { display: flex; flex-direction: column; height: 100vh; }
+#gamePage { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+/* 游戏中锁死页面滚动：手机上两指同时按下很容易被判成滚动/缩放手势，
+   浏览器会取消触摸（touchcancel），表现就是「另一个人的键点不动」 */
+body.playing { overflow: hidden; overscroll-behavior: none; }
+body.playing .wrap { padding: 0; max-width: none; }
 .game-header {
   display: flex; justify-content: space-between; align-items: center;
   padding: 8px 14px; background: rgba(255,255,255,.7); backdrop-filter: blur(6px);
