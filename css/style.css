@@ -221,5 +221,4 @@ select, input[type=file] { padding: 8px; border-radius: 8px; border: 1px solid #
   .title { font-size: 22px; }
   .btn { padding: 10px 16px; font-size: 14px; }
   .word-card .q-word { font-size: 24px; }
-  .combo-badge { font-size: 36px; }
 }

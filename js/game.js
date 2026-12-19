@@ -44,16 +44,14 @@
           speed: speed * 80,
           density,
           duration,
-          playerLabel: label,
           keyMap,
           keyLabels,
           trackCount,
           onHit: (e) => this._updateStats(),
           onMiss: (e) => this._onMiss(label, e),
-          onResumed: (e) => this._onResumed(label, e),
           onEnd: (e) => this._onPlayerEnd(label, e)
         });
-        const p = { label, engine: eng, life: mode === "coop" ? null : lifePerPlayer, finished: false, score: 0, miss: 0, maxCombo: 0, container };
+        const p = { label, engine: eng, life: mode === "coop" ? null : lifePerPlayer, finished: false, container };
         state.players.push(p);
         // 竞技模式：每个半屏右上/近端显示各自分数与复活次数
         if (mode === "versus") {
@@ -452,9 +450,6 @@
     _onPlayerEnd(label, engine) {
       const p = this.state.players.find(p => p.label === label);
       p.finished = true;
-      p.score = engine.score;
-      p.miss = engine.missCount;
-      p.maxCombo = engine.maxCombo;
       this._checkAllEnd();
     },
 

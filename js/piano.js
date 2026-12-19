@@ -22,11 +22,8 @@
       this.lastSpawn = 0;
       this.lastFrame = 0;
       this.elapsed = 0;
-      // 复活后渐恢复
-      this.speedScale = 1;
-      this.accelerating = false;
       this.pointers = {};      // pointerId / touch.identifier -> trackIdx（每个触点独立，用于去重）
-      // 旋律谱面模式：关闭自动随机出块，改由外部按谱面 spawnAt 生成；固定速度保证音画同步
+      // 旋律谱面模式：关闭自动随机出块，改由外部按谱面 spawnAt 生成
       this.autoSpawn = opts.autoSpawn !== false;
       this.steadySpeed = !!opts.steadySpeed;
       this._buildTracks();
@@ -219,15 +216,13 @@
     // 方块从顶部落到判定线（底边到 86% 高度）所需秒数，用于音画同步预生成
     getTravelTime() {
       const h = this.container.clientHeight;
-      const speed = (this.opts.speed || 1) * (this.speedScale || 1);
+      const speed = this.opts.speed || 1;
       return speed > 0 ? (h * 0.86) / speed : 0;
     }
 
     start() {
       this.running = true;
       this.paused = false;
-      this.speedScale = 1;
-      this.accelerating = false;
       this.startTime = performance.now();
       this.lastFrame = this.startTime;
       this.lastSpawn = 0;
@@ -264,18 +259,8 @@
       this.lastFrame = now;
       this.elapsed = (now - this.startTime) / 1000;
 
-
-      // 渐恢复加速（旋律模式固定速度，保证与音乐同步）
-      if (this.steadySpeed) {
-        this.speedScale = 1;
-        this.accelerating = false;
-      } else if (this.accelerating) {
-        this.speedScale = Math.min(1, this.speedScale + dt / 3);
-        if (this.speedScale >= 1) this.accelerating = false;
-      }
-
       // 生成块（旋律模式由谱面驱动；暂停/等待重击时不生成）
-      if (this.autoSpawn && now - this.startTime - this.lastSpawn > this.opts.density / Math.max(0.4, this.speedScale)) {
+      if (this.autoSpawn && now - this.startTime - this.lastSpawn > this.opts.density) {
         this._spawn();
         this.lastSpawn = now - this.startTime;
       }
@@ -283,7 +268,7 @@
       const hitY = this.container.clientHeight * 0.86;
       this.blocks.forEach(b => {
         if (b.hit || b.missed) return;
-        b.y += this.opts.speed * this.speedScale * dt;
+        b.y += this.opts.speed * dt;
         b.el.style.top = b.y + "px";
         if (b.y + b.h > hitY + this.container.clientHeight * 0.16) {
           b.missed = true;
