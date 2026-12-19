@@ -29,12 +29,7 @@
       // 复活后渐恢复
       this.speedScale = 1;
       this.accelerating = false;
-      // 长按方块：累计“有效游玩时钟”，暂停时不推进，保证长按计时不受答题暂停影响
-      this.holdClock = 0;
-      this.activeHolds = {};   // trackIdx -> 正在被按住的长按方块
-      this.holdPointer = {};   // pointerId -> trackIdx（触摸按住映射）
-      // 长按方块：累计“有效游玩时钟”，暂停时不推进，保证长按计时不受答题暂停影响
-      this.holdClock = 0;
+      // 长按方块状态：activeHolds 记录正在被按住的轨道；holdPointer 记录触摸手指
       this.activeHolds = {};   // trackIdx -> 正在被按住的长按方块
       this.holdPointer = {};   // pointerId -> trackIdx（触摸按住映射）
       // 旋律谱面模式：关闭自动随机出块，改由外部按谱面 spawnAt 生成；固定速度保证音画同步
@@ -93,6 +88,8 @@
         if (!this.running) return;
         const target = e.target.closest(".track-key");
         if (!target) return;
+        // 阻止浏览器把触摸当成滚动/双指缩放手势，保证平板左右手可同时点击
+        e.preventDefault();
         const idx = +target.dataset.track;
         this.holdPointer[e.pointerId] = idx;
         this.press(idx);
@@ -112,9 +109,7 @@
       window.removeEventListener("keyup", this._keyUpHandler);
       window.removeEventListener("pointerup", this._touchUpHandler);
       window.removeEventListener("pointercancel", this._touchUpHandler);
-      window.removeEventListener("keyup", this._keyUpHandler);
-      window.removeEventListener("pointerup", this._touchUpHandler);
-      window.removeEventListener("pointercancel", this._touchUpHandler);
+
       this.container.removeEventListener("pointerdown", this._touchHandler);
     }
 
