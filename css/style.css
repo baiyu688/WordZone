@@ -125,19 +125,6 @@ body.playing .wrap { padding: 0; max-width: none; }
   display: flex; align-items: center; justify-content: center;
   color: #5a5a6e; font-weight: 600;
 }
-/* 长按方块：底部同短方块的实心块 + 上方微透明长按区间 */
-.block.hold { overflow: hidden; }
-.block.hold .hold-label {
-  position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
-  font-size: 12px; font-weight: 700; color: #6a4a9a;
-  background: rgba(255,255,255,.75); padding: 1px 8px; border-radius: 999px;
-  pointer-events: none;
-}
-.block.hold.active {
-  filter: brightness(1.08);
-  box-shadow: 0 0 16px rgba(214,120,180,.7);
-}
-.track-key.holding { box-shadow: 0 0 16px rgba(214,120,180,.85) inset; }
 /* 点击区间中心线：落在判定窗口（86% 高度 ±18%）的正中间 */
 .hit-line {
   position: absolute; left: 0; right: 0; bottom: calc(28% - 1.5px); height: 3px;
