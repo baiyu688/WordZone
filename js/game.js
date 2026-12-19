@@ -124,8 +124,7 @@
 
       const startRandom = (reason) => {
         fallbackRandom(reason);
-        this._startAudio();
-        startAll();
+        this._startWhenAudioReady(startAll);
       };
 
       if (state.audio && window.Melody && song.audioUrl) {
@@ -136,7 +135,6 @@
         const analyzeTimer = setTimeout(() => {
           if (settled || this.state !== state) return;
           settled = true;
-          this._loadingOverlay(false);
           startRandom("旋律分析超时");
         }, 12000);
 
@@ -144,7 +142,6 @@
           .then(pattern => {
             if (this.state !== state || settled) return;
             clearTimeout(analyzeTimer);
-            this._loadingOverlay(false);
             // 备用②：识别出的谱面太少，视为无法识别旋律 → 随机
             if (!pattern || pattern.length < 4) {
               settled = true;
@@ -155,10 +152,12 @@
             state.melodyMode = true;
             state.pattern = pattern;
             state.players.forEach(p => { p.engine.autoSpawn = false; p.engine.steadySpeed = true; });
-            startAll();
-            this._startMelody(pattern);
-            // 备用③：音频无法播放时旋律时钟不走 → 自动切随机
-            this._startAudio(() => {
+            // 先把音乐缓冲到位再开局，避免开局没声音或播一下就断
+            this._startWhenAudioReady(() => {
+              startAll();
+              this._startMelody(pattern);
+            }, () => {
+              // 备用③：音频无法播放时旋律时钟不走 → 自动切随机
               if (this.state !== state) return;
               fallbackRandom("音频无法播放");
             });
@@ -167,14 +166,61 @@
             if (this.state !== state || settled) return;
             settled = true;
             clearTimeout(analyzeTimer);
-            this._loadingOverlay(false);
             startRandom("旋律分析失败：" + ((err && err.message) || err));
           });
       } else {
         // 无音乐/浏览器不支持时，直接随机出块
-        this._startAudio();
-        startAll();
+        this._startWhenAudioReady(startAll);
       }
+    },
+
+    // 等音乐缓冲好再开局：显示「正在加载音乐…」，就绪后起播并回调
+    _startWhenAudioReady(onReady, onAudioFail) {
+      if (!this.state || !this.state.audio) { this._loadingOverlay(false); onReady(); return; }
+      this._loadingOverlay(true, "正在加载音乐…");
+      this._ensureAudioReady().then(() => {
+        if (!this.state) return;
+        this._loadingOverlay(false);
+        this._startAudio(onAudioFail);
+        onReady();
+      });
+    },
+
+    // 等待音频缓冲到「可连续播放」（整首缓冲完或浏览器判定 canplaythrough），
+    // 超时则用当前已缓冲的部分继续，保证不会一直卡在加载页
+    _ensureAudioReady(timeout) {
+      const s = this.state;
+      const audio = s && s.audio;
+      if (!audio) return Promise.resolve(false);
+      const bufferedEnough = () => {
+        try {
+          const d = audio.duration;
+          if (!isFinite(d) || d <= 0) return false;
+          for (let i = 0; i < audio.buffered.length; i++) {
+            if (audio.buffered.end(i) >= d - 0.5) return true;
+          }
+        } catch (e) {}
+        return false;
+      };
+      if (bufferedEnough() || audio.readyState >= 4) return Promise.resolve(true);
+      return new Promise(resolve => {
+        let done = false;
+        const finish = (ok) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          audio.removeEventListener("canplaythrough", onReady);
+          audio.removeEventListener("progress", onReady);
+          audio.removeEventListener("error", onError);
+          resolve(ok);
+        };
+        const onReady = () => { if (bufferedEnough() || audio.readyState >= 3) finish(true); };
+        const onError = () => finish(false);
+        const timer = setTimeout(() => finish(audio.readyState >= 2), timeout || 12000);
+        audio.addEventListener("canplaythrough", onReady);
+        audio.addEventListener("progress", onReady);
+        audio.addEventListener("error", onError);
+      });
     },
 
     // 借用「开始」点击手势先静音起播一次再暂停：解锁后异步 play() 才不会被手机浏览器拦截
