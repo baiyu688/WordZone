@@ -92,6 +92,8 @@
         const statPos = isTouchDevice ? "bottom" : "top";
         buildPlayer("玩家A", p1Wrap, ["a","s","d","f"], ["A","S","D","F"], 4, statPos);
         buildPlayer("玩家B", p2Wrap, ["h","j","k","l"], ["H","J","K","L"], 4, statPos);
+        // 竞技：关闭两侧各自独立的随机出块，改由统一调度器交替出块（避免两边同时需要点击）
+        state.players.forEach(p => { p.engine.autoSpawn = false; });
       }
 
       // 准备音频（旋律模式下作为出块与音画同步的时间基准）
@@ -115,12 +117,48 @@
       const startAll = () => {
         state.players.forEach(p => p.engine.start());
         this._updateStats();
+        // 竞技：启动两侧交替出块调度器
+        if (state.mode === "versus") this._startAlternatingSpawn(state);
       };
 
       // 简化：不再按音乐旋律生成谱面，一律随机出块。
       // 引擎默认 autoSpawn=true / steadySpeed=false，即按难度随机下落方块；
       // 有音乐时仍走「缓冲就绪后起播」的流程，音乐只作背景，不参与出块。
       this._startWhenAudioReady(startAll);
+    },
+
+    // 双人竞技：两侧共用一个「交替出块」调度器——每个节拍只给一侧生成方块，
+    // 两侧交替（A、B、A、B…）相位错开，避免同一时刻两边都要点。
+    _startAlternatingSpawn(s) {
+      if (!s || s.spawnRAF) return;
+      const baseDensity = Math.max(280, 900 - s.speed * 60);
+      const interval = Math.max(160, baseDensity / 2); // 全局每拍只出一侧 → 每侧约 baseDensity
+      let acc = 0;
+      let side = 0;
+      let last = performance.now();
+      const tick = () => {
+        if (this.state !== s || s.spawnStopped) return;
+        const now = performance.now();
+        acc += now - last;
+        last = now;
+        // 只剩一侧活跃玩家时只给他出块；否则两侧交替
+        const alive = s.players.filter(p => !p.finished);
+        while (acc >= interval) {
+          acc -= interval;
+          let p;
+          if (alive.length <= 1) {
+            p = alive[0];
+          } else {
+            p = s.players[side % s.players.length];
+            side++;
+          }
+          if (p && !p.finished && p.engine.running && !p.engine.paused) {
+            p.engine._spawn();
+          }
+        }
+        s.spawnRAF = requestAnimationFrame(tick);
+      };
+      tick();
     },
 
     // 等音乐缓冲好再开局：显示「正在加载音乐…」，就绪后起播并回调
@@ -367,7 +405,8 @@
     _checkAllEnd() {
       const s = this.state;
       if (s.players.every(p => p.finished)) {
-
+        s.spawnStopped = true;
+        if (s.spawnRAF) { cancelAnimationFrame(s.spawnRAF); s.spawnRAF = 0; }
         if (s.audio) { s.audio.pause(); s.audio = null; }
         this._showResult();
       }
@@ -411,7 +450,8 @@
     quit() {
       const s = this.state;
       if (!s) return;
-
+      s.spawnStopped = true;
+      if (s.spawnRAF) { cancelAnimationFrame(s.spawnRAF); s.spawnRAF = 0; }
       s.players.forEach(p => { p.engine.unbind(); p.engine.stop(); });
       if (s.audio) { s.audio.pause(); s.audio = null; }
       if (s.audioRetryHandler) {
