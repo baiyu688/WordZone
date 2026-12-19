@@ -1,8 +1,8 @@
 // 主页面交互、曲目管理、错题本、导入 MP3
 (function () {
-  // 仅保留有音乐的曲目：使用目录下的《遗失的心跳》(ogg)
+  // 仅保留有音乐的曲目：使用目录下的《遗失的心跳》(mp3)
   const DEFAULT_SONGS = [
-    { id: "lost-heartbeat", name: "🎵 遗失的心跳", duration: 243, audioUrl: "遗失的心跳.ogg", level: 1 },
+    { id: "lost-heartbeat", name: "🎵 遗失的心跳", duration: 243, audioUrl: "遗失的心跳.mp3", level: 1 },
     { id: "huayuji", name: "🎵 花雨纪", duration: 240, audioUrl: "花雨纪.mp3", level: 1 },
     { id: "storie-brevi", name: "🎵 STORIE BREVI", duration: 210, audioUrl: "STORIE%20BREVI.mp3", level: 1 },
     { id: "wait-for-me", name: "🎵 Wait For Me", duration: 240, audioUrl: "wait%20for%20me.mp3", level: 1 }

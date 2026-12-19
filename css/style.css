@@ -157,14 +157,6 @@ body.playing .wrap { padding: 0; max-width: none; }
   font-size: 48px; font-weight: 800; color: rgba(255,180,200,.6); pointer-events: none;
 }
 
-/* 游戏头部：音乐被拦截 / 加载失败时的可点击提示 */
-.music-chip {
-  background: rgba(255,255,255,.92); color: #b35a72;
-  border: 2px solid #f0a0b0; border-radius: 999px;
-  padding: 3px 10px; font-size: 12px; font-weight: 700;
-  box-shadow: 0 3px 10px rgba(150,150,200,.2);
-}
-
 /* 双人分屏 */
 .dual { display: flex; height: 100%; }
 .dual .play-area { flex: 1; }

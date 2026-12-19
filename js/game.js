@@ -102,11 +102,10 @@
           state.audio = new Audio(song.audioUrl);
           state.audio.preload = "auto";
           state.audio.setAttribute("playsinline", "");
-          // 音频文件 404 / 格式不支持时给出可见提示，便于判断是「没文件」还是「被拦截」
+          // 音频文件 404 / 格式不支持时打到控制台，便于排查
           state.audio.addEventListener("error", () => {
             const err = state.audio && state.audio.error;
             console.warn("[音乐] 加载失败 code=", err && err.code, "url=", song.audioUrl);
-            this._setMusicState(false, "🔇 音乐加载失败");
           });
         } catch (e) {}
       }
@@ -256,7 +255,7 @@
       } catch (e) { restore(); }
     },
 
-    // 正式起播：成功才算「音乐在跑」；失败给出提示，并等下一次触碰自动重试
+    // 正式起播：成功才算「音乐在跑」；失败则等下一次触碰自动重试（不打扰玩家）
     _startAudio(onFail) {
       const s = this.state;
       if (!s || !s.audio) return;
@@ -269,17 +268,14 @@
       if (ret && ret.then) {
         ret.then(() => {
           s.audioActive = true;
-          this._setMusicState(true);
         }, (err) => {
           console.warn("[音乐] 播放被拒绝：", err && err.name, err && err.message, "url=", s.song && s.song.audioUrl);
           s.audioActive = false;
-          this._setMusicState(false);
           this._retryAudioOnGesture();
           onFail && onFail();
         });
       } else {
         s.audioActive = true;
-        this._setMusicState(true);
       }
     },
 
@@ -295,25 +291,6 @@
       document.addEventListener("pointerdown", retry, true);
       document.addEventListener("touchstart", retry, true);
       s.audioRetryHandler = retry;
-    },
-
-    // 游戏页头部的音乐状态提示：正常时隐藏，被拦截/加载失败时显示可点击的「开音乐」
-    _setMusicState(ok, text) {
-      const songEl = document.getElementById("songNameEl");
-      if (!songEl || !songEl.parentNode) return;
-      let chip = document.getElementById("musicChip");
-      if (!chip) {
-        chip = document.createElement("button");
-        chip.id = "musicChip";
-        chip.type = "button";
-        chip.className = "music-chip";
-        chip.addEventListener("click", () => {
-          this._startAudio(() => this._setMusicState(false));
-        });
-        songEl.parentNode.insertBefore(chip, songEl);
-      }
-      chip.style.display = ok ? "none" : "inline-block";
-      if (!ok) chip.textContent = text || "🔇 点此开音乐";
     },
 
     // 答题时暂停音乐：按玩家登记，避免两人同时答题时先答完的一方把音乐放起来
