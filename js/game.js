@@ -18,6 +18,7 @@
       document.getElementById("resultPage").classList.add("hidden");
       document.getElementById("gamePage").classList.remove("hidden");
       document.body.classList.add("playing");
+      this._fitViewport();
       document.getElementById("songNameEl").textContent = song.name + (mode === "single" ? " · 单人" : mode === "coop" ? " · 双人协作" : " · 双人竞技");
 
       const playArea = document.getElementById("playArea");
@@ -262,7 +263,10 @@
     _holdAudio(label) {
       const s = this.state;
       if (!s || !s.audio || !s.audioActive) return false;
-      if (s.mode === "versus" && !s.melodyMode) return false; // 竞技随机模式：音乐当背景音不打断
+      // 竞技模式永不暂停音乐：旋律模式下音乐是两边共用的出块时钟，
+      // 一方答题就暂停会让另一方等不到新方块、被迫连判失误 → 两人都卡在弹题里。
+      // 这里只暂停失误方自己的引擎即可。
+      if (s.mode === "versus") return false;
       s.audioHolders = s.audioHolders || new Set();
       s.audioHolders.add(label);
       s.audio.pause();
@@ -281,6 +285,25 @@
         // 仍被拦截时旋律时钟走不动 → 回退随机出块，避免整局卡死
         if (s.melodyMode && s.fallbackRandom) s.fallbackRandom("音乐恢复失败");
       });
+    },
+
+    // 让弹奏页高度等于「真实可视高度」：手机浏览器地址栏/底部工具栏会让 100vh 偏大，
+    // 上下分屏时下面那一半的琴键会被裁到屏幕外，表现为那一边根本点不到
+    _fitViewport() {
+      const apply = () => {
+        const vv = window.visualViewport;
+        const h = Math.round((vv && vv.height) || window.innerHeight || 0);
+        if (h > 0) document.documentElement.style.setProperty("--app-h", h + "px");
+      };
+      apply();
+      if (this._vhBound) return;
+      this._vhBound = true;
+      window.addEventListener("resize", apply);
+      window.addEventListener("orientationchange", apply);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", apply);
+        window.visualViewport.addEventListener("scroll", apply);
+      }
     },
 
     // 分析/加载遮罩

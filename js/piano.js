@@ -255,13 +255,23 @@
       const h = this.container.clientHeight;
       const baseH = h * 0.12;
       // 按概率生成长按方块（opts.holdChance 可覆盖，0 表示不生成）
+      // 旋律模式（steadySpeed）不生成随机长按：否则两个玩家各随机一次，
+      // 谱面就会不一样，同时按下时一边命中、另一边判「点空」
       const holdChance = this.opts.holdChance != null ? this.opts.holdChance : HOLD_CHANCE;
-      const isHold = Math.random() < holdChance;
+      const isHold = !this.steadySpeed && Math.random() < holdChance;
       // 长按方块 = 底部一个普通大小方块 + 上方一段微透明的长按区间
       const blockH = isHold ? baseH * (1 + HOLD_HEIGHT_FACTOR) : baseH;
-      // 选一个不会与同轨道已有方块重叠、且无长按进行中的轨道；没有合适轨道则跳过本次生成
-      const track = this._findFreeTrack(trackIdx, blockH);
-      if (track == null) return;
+      // 旋律模式：严格按谱面指定轨道出块（不随机换轨、不丢块），
+      // 保证双人竞技时两边谱面完全一致，同一个音符两边都能按
+      let track;
+      if (this.steadySpeed && trackIdx != null) {
+        track = ((trackIdx % this.trackCount) + this.trackCount) % this.trackCount;
+        if (this.activeHolds[track]) return;
+      } else {
+        // 随机模式：选一个不会与同轨道已有方块重叠、且无长按进行中的轨道；没有合适轨道则跳过
+        track = this._findFreeTrack(trackIdx, blockH);
+        if (track == null) return;
+      }
       const color = COLORS[track % COLORS.length];
       const el = document.createElement("div");
       el.className = "block" + (isHold ? " hold" : "");
