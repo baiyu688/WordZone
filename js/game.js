@@ -117,66 +117,10 @@
         this._updateStats();
       };
 
-      // 备用：无法跟随旋律时，切回随机出块（引擎默认 autoSpawn=true / steadySpeed=false）
-      const fallbackRandom = (reason) => {
-        if (reason) console.warn("改为随机出块：", reason);
-        this._stopMelody();
-        state.melodyMode = false;
-        state.pattern = null;
-        state.players.forEach(p => { p.engine.autoSpawn = true; p.engine.steadySpeed = false; });
-      };
-      state.fallbackRandom = fallbackRandom;
-
-      const startRandom = (reason) => {
-        fallbackRandom(reason);
-        this._startWhenAudioReady(startAll);
-      };
-
-      if (state.audio && window.Melody && song.audioUrl) {
-        // 分析歌曲旋律，按节拍/音高生成谱面后按谱面出块
-        this._loadingOverlay(true, "正在分析旋律…");
-        let settled = false;
-        // 备用①：分析长时间无结果（解码卡住/静默）直接随机出块
-        const analyzeTimer = setTimeout(() => {
-          if (settled || this.state !== state) return;
-          settled = true;
-          startRandom("旋律分析超时");
-        }, 12000);
-
-        window.Melody.analyze(song.audioUrl)
-          .then(pattern => {
-            if (this.state !== state || settled) return;
-            clearTimeout(analyzeTimer);
-            // 备用②：识别出的谱面太少，视为无法识别旋律 → 随机
-            if (!pattern || pattern.length < 4) {
-              settled = true;
-              startRandom("谱面过少，无法识别旋律");
-              return;
-            }
-            settled = true;
-            state.melodyMode = true;
-            state.pattern = pattern;
-            state.players.forEach(p => { p.engine.autoSpawn = false; p.engine.steadySpeed = true; });
-            // 先把音乐缓冲到位再开局，避免开局没声音或播一下就断
-            this._startWhenAudioReady(() => {
-              startAll();
-              this._startMelody(pattern);
-            }, () => {
-              // 备用③：音频无法播放时旋律时钟不走 → 自动切随机
-              if (this.state !== state) return;
-              fallbackRandom("音频无法播放");
-            });
-          })
-          .catch(err => {
-            if (this.state !== state || settled) return;
-            settled = true;
-            clearTimeout(analyzeTimer);
-            startRandom("旋律分析失败：" + ((err && err.message) || err));
-          });
-      } else {
-        // 无音乐/浏览器不支持时，直接随机出块
-        this._startWhenAudioReady(startAll);
-      }
+      // 简化：不再按音乐旋律生成谱面，一律随机出块。
+      // 引擎默认 autoSpawn=true / steadySpeed=false，即按难度随机下落方块；
+      // 有音乐时仍走「缓冲就绪后起播」的流程，音乐只作背景，不参与出块。
+      this._startWhenAudioReady(startAll);
     },
 
     // 等音乐缓冲好再开局：显示「正在加载音乐…」，就绪后起播并回调
@@ -313,10 +257,7 @@
       if (s.audioHolders.size) return;
       if (!s.audioActive) return;
       // 在点击「开始」的手势里起播才不会被拦截
-      this._startAudio(() => {
-        // 仍被拦截时旋律时钟走不动 → 回退随机出块，避免整局卡死
-        if (s.melodyMode && s.fallbackRandom) s.fallbackRandom("音乐恢复失败");
-      });
+      this._startAudio();
     },
 
     // 让弹奏页高度等于「真实可视高度」：手机浏览器地址栏/底部工具栏会让 100vh 偏大，
@@ -356,36 +297,6 @@
       }
     },
 
-    // 旋律调度：按谱面时间提前 travelTime 生成方块，使方块到达判定线时刚好是音符时刻
-    _startMelody(pattern) {
-      const s = this.state;
-      s.melodyRunning = true;
-      const sched = s.players.map(p => ({ engine: p.engine, idx: 0 }));
-      const tick = () => {
-        if (!s.melodyRunning || !s.audio) return;
-        const t = s.audio.currentTime;
-        sched.forEach((sc, i) => {
-          const p = s.players[i];
-          if (p.finished) return;
-          const travel = sc.engine.getTravelTime();
-          while (sc.idx < pattern.length && pattern[sc.idx].t - travel <= t) {
-            const b = pattern[sc.idx];
-            const track = Math.min(sc.engine.trackCount - 1, Math.floor((b.track / 4) * sc.engine.trackCount));
-            sc.engine.spawnAt(track);
-            sc.idx++;
-          }
-        });
-        s.melodyRAF = requestAnimationFrame(tick);
-      };
-      tick();
-    },
-
-    _stopMelody() {
-      const s = this.state;
-      if (!s) return;
-      s.melodyRunning = false;
-      if (s.melodyRAF) { cancelAnimationFrame(s.melodyRAF); s.melodyRAF = 0; }
-    },
 
     _updateStats() {
       const s = this.state;
@@ -456,7 +367,7 @@
     _checkAllEnd() {
       const s = this.state;
       if (s.players.every(p => p.finished)) {
-        this._stopMelody();
+
         if (s.audio) { s.audio.pause(); s.audio = null; }
         this._showResult();
       }
@@ -500,7 +411,7 @@
     quit() {
       const s = this.state;
       if (!s) return;
-      this._stopMelody();
+
       s.players.forEach(p => { p.engine.unbind(); p.engine.stop(); });
       if (s.audio) { s.audio.pause(); s.audio = null; }
       if (s.audioRetryHandler) {
