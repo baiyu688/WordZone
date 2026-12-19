@@ -104,30 +104,71 @@
         this._updateStats();
       };
 
-      if (state.audio && window.Melody) {
+      // 备用：无法跟随旋律时，切回随机出块（引擎默认 autoSpawn=true / steadySpeed=false）
+      const fallbackRandom = (reason) => {
+        if (reason) console.warn("改为随机出块：", reason);
+        this._stopMelody();
+        state.melodyMode = false;
+        state.pattern = null;
+        state.players.forEach(p => { p.engine.autoSpawn = true; p.engine.steadySpeed = false; });
+      };
+
+      const startRandom = (reason) => {
+        fallbackRandom(reason);
+        if (state.audio) { try { state.audio.play().catch(() => {}); } catch (e) {} }
+        startAll();
+      };
+
+      if (state.audio && window.Melody && song.audioUrl) {
         // 分析歌曲旋律，按节拍/音高生成谱面后按谱面出块
         this._loadingOverlay(true, "正在分析旋律…");
+        let settled = false;
+        // 备用①：分析长时间无结果（解码卡住/静默）直接随机出块
+        const analyzeTimer = setTimeout(() => {
+          if (settled || this.state !== state) return;
+          settled = true;
+          this._loadingOverlay(false);
+          startRandom("旋律分析超时");
+        }, 12000);
+
         window.Melody.analyze(song.audioUrl)
           .then(pattern => {
-            if (this.state !== state) return;
+            if (this.state !== state || settled) return;
+            clearTimeout(analyzeTimer);
             this._loadingOverlay(false);
-            if (!pattern || pattern.length < 4) throw new Error("生成的谱面过少");
+            // 备用②：识别出的谱面太少，视为无法识别旋律 → 随机
+            if (!pattern || pattern.length < 4) {
+              settled = true;
+              startRandom("谱面过少，无法识别旋律");
+              return;
+            }
+            settled = true;
             state.melodyMode = true;
             state.pattern = pattern;
             state.players.forEach(p => { p.engine.autoSpawn = false; p.engine.steadySpeed = true; });
-            if (state.audio) state.audio.play().catch(() => {});
             startAll();
             this._startMelody(pattern);
+            // 备用③：音频无法播放时旋律时钟不走 → 自动切随机
+            if (state.audio) {
+              const playRet = state.audio.play();
+              if (playRet && playRet.catch) {
+                playRet.catch(() => {
+                  if (this.state !== state) return;
+                  fallbackRandom("音频无法播放");
+                });
+              }
+            }
           })
           .catch(err => {
-            if (this.state !== state) return;
+            if (this.state !== state || settled) return;
+            settled = true;
+            clearTimeout(analyzeTimer);
             this._loadingOverlay(false);
-            console.warn("旋律分析失败，回退为随机出块：", err);
-            if (state.audio) state.audio.play().catch(() => {});
-            startAll();
+            startRandom("旋律分析失败：" + ((err && err.message) || err));
           });
       } else {
-        if (state.audio) state.audio.play().catch(() => {});
+        // 无音乐/浏览器不支持时，直接随机出块
+        if (state.audio) { try { state.audio.play().catch(() => {}); } catch (e) {} }
         startAll();
       }
     },

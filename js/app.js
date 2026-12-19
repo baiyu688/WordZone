@@ -3,7 +3,9 @@
   // 仅保留有音乐的曲目：使用目录下的《遗失的心跳》(ogg)
   const DEFAULT_SONGS = [
     { id: "lost-heartbeat", name: "🎵 遗失的心跳", duration: 243, audioUrl: "遗失的心跳.ogg", level: 1 },
-    { id: "huayuji", name: "🎵 花雨纪", duration: 240, audioUrl: "花雨纪.mp3", level: 1 }
+    { id: "huayuji", name: "🎵 花雨纪", duration: 240, audioUrl: "花雨纪.mp3", level: 1 },
+    { id: "storie-brevi", name: "🎵 STORIE BREVI", duration: 210, audioUrl: "STORIE%20BREVI.mp3", level: 1 },
+    { id: "wait-for-me", name: "🎵 Wait For Me", duration: 240, audioUrl: "wait%20for%20me.mp3", level: 1 }
   ];
 
   const state = {
@@ -41,9 +43,25 @@
     });
   });
 
-  // 单词本
-  $("bank4Btn").onclick = () => { state.bankKey = "cet4"; $("bankTag").textContent = "四级"; };
-  $("bank6Btn").onclick = () => { state.bankKey = "cet6"; $("bankTag").textContent = "六级"; };
+  // 难度（自由连续调节）：同一个数值同时决定随机出块的「方块数量」与「下落速度」
+  const DIFF_LEVELS = [
+    { max: 2, name: "简单" },
+    { max: 4, name: "普通" },
+    { max: 6, name: "中等" },
+    { max: 8, name: "困难" },
+    { max: 10, name: "极难" }
+  ];
+  function diffLabel(v) {
+    const lv = DIFF_LEVELS.find(x => v <= x.max) || DIFF_LEVELS[DIFF_LEVELS.length - 1];
+    return lv.name + " · " + v;
+  }
+  function applyDifficulty(v) {
+    v = +v;
+    state.speed = v;
+    $("diffTag").textContent = diffLabel(v);
+  }
+  $("difficultyRange").oninput = (e) => applyDifficulty(e.target.value);
+  applyDifficulty(state.speed);
 
   // 立即开始（使用首页所选模式，默认单人）
   $("startBtn").onclick = () => {
@@ -62,12 +80,14 @@
       const div = document.createElement("div");
       div.className = "song-item";
       const passed = progress[song.id] && progress[song.id].passed;
+      const selected = state.song && state.song.id === song.id;
+      if (selected) div.classList.add("selected");
       div.innerHTML = `
         <div class="info">
-          <span class="name">${song.name} ${passed ? "✅" : ""}</span>
+          <span class="name">${song.name} ${passed ? "✅" : ""}${selected ? '<span class="cur-badge">✓ 当前</span>' : ""}</span>
           <span class="meta">时长 ${song.duration}s · ${song.audioUrl ? "🎵 有音乐" : "无音乐"}</span>
         </div>
-        <button class="btn blue" style="padding:6px 14px;font-size:13px">选择</button>`;
+        <button class="btn ${selected ? "ghost" : "blue"}" style="padding:6px 14px;font-size:13px">${selected ? "✓ 已选" : "选择"}</button>`;
       div.querySelector("button").onclick = () => {
         state.song = song;
         show("homePage");
@@ -77,7 +97,7 @@
   }
   $("songBtn").onclick = () => { renderSongs(); show("songPage"); };
   $("songBackBtn").onclick = () => show("homePage");
-  $("speedRange").oninput = (e) => { state.speed = +e.target.value; $("speedVal").textContent = state.speed; };
+
 
   // 错题本
   function renderWrong() {

@@ -2,6 +2,10 @@
 (function () {
   const COLORS = ["#FFD6E0", "#CDE7FF", "#FFF3C4", "#D4F4DD", "#E6D7FF", "#FFE0CC", "#C9F0E8", "#FFD9B3"];
   const TRACK_COUNT = 4;
+  // 长按方块参数
+  const HOLD_CHANCE = 0.16;        // 每个方块成为长按方块的概率
+  const HOLD_HEIGHT_FACTOR = 3.2;  // 上方微透明长按区间长度 = 普通方块高度 × 该倍数（整体更长）
+  // 长按时长不固定：方块按住后继续下落，直到整块（顶边）过完判定线才算完成
 
   class PianoEngine {
     constructor(container, opts) {
@@ -25,6 +29,14 @@
       // 复活后渐恢复
       this.speedScale = 1;
       this.accelerating = false;
+      // 长按方块：累计“有效游玩时钟”，暂停时不推进，保证长按计时不受答题暂停影响
+      this.holdClock = 0;
+      this.activeHolds = {};   // trackIdx -> 正在被按住的长按方块
+      this.holdPointer = {};   // pointerId -> trackIdx（触摸按住映射）
+      // 长按方块：累计“有效游玩时钟”，暂停时不推进，保证长按计时不受答题暂停影响
+      this.holdClock = 0;
+      this.activeHolds = {};   // trackIdx -> 正在被按住的长按方块
+      this.holdPointer = {};   // pointerId -> trackIdx（触摸按住映射）
       // 旋律谱面模式：关闭自动随机出块，改由外部按谱面 spawnAt 生成；固定速度保证音画同步
       this.autoSpawn = opts.autoSpawn !== false;
       this.steadySpeed = !!opts.steadySpeed;
@@ -63,22 +75,46 @@
     _bindInput() {
       this._keyHandler = (e) => {
         if (!this.running) return;
+        if (e.repeat) return; // 忽略键盘长按产生的自动重复，避免误触与误判
         const k = (e.key || "").toLowerCase();
         const idx = this.keyMap.indexOf(k);
         if (idx >= 0) { this.press(idx); e.preventDefault(); }
       };
       window.addEventListener("keydown", this._keyHandler);
+      // 松开按键：长按方块需要感知“抬键”，用于判定是否按住足够久
+      this._keyUpHandler = (e) => {
+        if (!this.running) return;
+        const k = (e.key || "").toLowerCase();
+        const idx = this.keyMap.indexOf(k);
+        if (idx >= 0) this.release(idx);
+      };
+      window.addEventListener("keyup", this._keyUpHandler);
       this._touchHandler = (e) => {
         if (!this.running) return;
         const target = e.target.closest(".track-key");
         if (!target) return;
-        this.press(+target.dataset.track);
+        const idx = +target.dataset.track;
+        this.holdPointer[e.pointerId] = idx;
+        this.press(idx);
       };
       this.container.addEventListener("pointerdown", this._touchHandler);
+      // 触摸/鼠标抬起：无论在何处松开都要结束长按
+      this._touchUpHandler = (e) => {
+        const idx = this.holdPointer[e.pointerId];
+        if (idx != null) { this.release(idx); delete this.holdPointer[e.pointerId]; }
+      };
+      window.addEventListener("pointerup", this._touchUpHandler);
+      window.addEventListener("pointercancel", this._touchUpHandler);
     }
 
     unbind() {
       window.removeEventListener("keydown", this._keyHandler);
+      window.removeEventListener("keyup", this._keyUpHandler);
+      window.removeEventListener("pointerup", this._touchUpHandler);
+      window.removeEventListener("pointercancel", this._touchUpHandler);
+      window.removeEventListener("keyup", this._keyUpHandler);
+      window.removeEventListener("pointerup", this._touchUpHandler);
+      window.removeEventListener("pointercancel", this._touchUpHandler);
       this.container.removeEventListener("pointerdown", this._touchHandler);
     }
 
@@ -95,11 +131,13 @@
         return;
       }
       if (this.paused) return;
+      // 该轨道已有正在按住的长按方块：忽略重复按下（含键盘 auto-repeat）
+      if (this.activeHolds[trackIdx]) return;
       const key = this.tracks[trackIdx].keyEl;
       key.classList.add("pressed");
       setTimeout(() => key.classList.remove("pressed"), 80);
       const hitY = this.container.clientHeight * 0.86;
-      const candidates = this.blocks.filter(b => b.track === trackIdx && !b.hit && !b.missed);
+      const candidates = this.blocks.filter(b => b.track === trackIdx && !b.hit && !b.missed && !b.holding);
       let best = null, bestDist = Infinity;
       candidates.forEach(b => {
         const bottom = b.y + b.h;
@@ -108,6 +146,8 @@
       });
       const judgeWindow = this.container.clientHeight * 0.18;
       if (best && bestDist < judgeWindow) {
+        // 长按方块：进入按住状态，达标后才算命中
+        if (best.hold) { this._startHold(trackIdx, best); return; }
         // 命中后立即移除方块，不在界面上残留图案
         best.hit = true;
         best.el.remove();
@@ -124,6 +164,51 @@
       }
     }
 
+    // 开始长按：方块继续下落，直到整块（顶边）过完判定线才算完成
+    _startHold(trackIdx, block) {
+      block.holding = true;
+      block.el.classList.add("active");
+      this.activeHolds[trackIdx] = block;
+      const key = this.tracks[trackIdx] && this.tracks[trackIdx].keyEl;
+      if (key) key.classList.add("holding");
+    }
+
+    // 松开按键 / 触摸抬起：早于达标则判失误
+    release(trackIdx) {
+      // 答题暂停期间忽略抬键，避免与复活流程冲突
+      if (this.paused) return;
+      const key = this.tracks[trackIdx] && this.tracks[trackIdx].keyEl;
+      if (key) key.classList.remove("holding");
+      const block = this.activeHolds[trackIdx];
+      if (!block) return;
+      delete this.activeHolds[trackIdx];
+      if (block.completed) return;
+      // 提前松手 → 失误
+      block.holding = false;
+      block.missed = true;
+      if (block.el) block.el.remove();
+      this.blocks = this.blocks.filter(b => b !== block);
+      this.lastMissBlock = null;
+      this.lastMissTrack = trackIdx;
+      this._miss();
+    }
+
+    // 长按达标：结算命中（长按分数略高于普通方块）
+    _completeHold(block) {
+      block.hit = true;
+      block.completed = true;
+      block.holding = false;
+      if (this.activeHolds[block.track] === block) delete this.activeHolds[block.track];
+      const key = this.tracks[block.track] && this.tracks[block.track].keyEl;
+      if (key) key.classList.remove("holding");
+      if (block.el) block.el.remove();
+      this.score += 15 + Math.floor(this.combo / 5) * 2;
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.opts.onHit && this.opts.onHit(this);
+
+    }
+
     _miss() {
       this.combo = 0;
       this.missCount++;
@@ -132,16 +217,59 @@
 
     _spawn(trackIdx) {
       const h = this.container.clientHeight;
-      if (trackIdx == null) trackIdx = Math.floor(Math.random() * this.trackCount);
-      trackIdx = ((trackIdx % this.trackCount) + this.trackCount) % this.trackCount;
-      const blockH = h * 0.12;
+      const baseH = h * 0.12;
+      // 按概率生成长按方块（opts.holdChance 可覆盖，0 表示不生成）
+      const holdChance = this.opts.holdChance != null ? this.opts.holdChance : HOLD_CHANCE;
+      const isHold = Math.random() < holdChance;
+      // 长按方块 = 底部一个普通大小方块 + 上方一段微透明的长按区间
+      const blockH = isHold ? baseH * (1 + HOLD_HEIGHT_FACTOR) : baseH;
+      // 选一个不会与同轨道已有方块重叠、且无长按进行中的轨道；没有合适轨道则跳过本次生成
+      const track = this._findFreeTrack(trackIdx, blockH);
+      if (track == null) return;
+      const color = COLORS[track % COLORS.length];
       const el = document.createElement("div");
-      el.className = "block";
+      el.className = "block" + (isHold ? " hold" : "");
       el.style.height = blockH + "px";
-      el.style.background = COLORS[trackIdx % COLORS.length];
       el.style.top = (-blockH) + "px";
-      this.tracks[trackIdx].el.appendChild(el);
-      this.blocks.push({ track: trackIdx, y: -blockH, h: blockH, hit: false, missed: false, el });
+      if (isHold) {
+        // 底部 baseH 与短方块一致的实色，其余向上为微透明（66≈40%）的长按区间
+        el.style.background =
+          `linear-gradient(to top, ${color} 0px, ${color} ${baseH}px, ` +
+          `${color}66 ${baseH}px, ${color}66 100%)`;
+        el.innerHTML = '<span class="hold-label">长按</span>';
+      } else {
+        el.style.background = color;
+      }
+      this.tracks[track].el.appendChild(el);
+      this.blocks.push({
+        track: track, y: -blockH, h: blockH, hit: false, missed: false, el,
+        hold: isHold, holding: false, completed: false
+      });
+    }
+
+    // 选择可放置新方块的轨道：避开与同轨道未落完方块的重叠；长按进行中的轨道跳过
+    _findFreeTrack(preferred, newH) {
+      const gap = this.container.clientHeight * 0.02;
+      const top = -newH, bottom = 0;
+      const canPlace = (t) => {
+        if (this.activeHolds[t]) return false; // 该轨道正在长按，不放新块
+        return !this.blocks.some(b => {
+          if (b.track !== t || b.hit || b.missed || b.holding) return false;
+          return (b.y - gap) < bottom && (b.y + b.h + gap) > top;
+        });
+      };
+      if (preferred != null) {
+        const p = ((preferred % this.trackCount) + this.trackCount) % this.trackCount;
+        if (canPlace(p)) return p;
+      }
+      const order = [];
+      for (let i = 0; i < this.trackCount; i++) order.push(i);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+      }
+      for (const t of order) { if (canPlace(t)) return t; }
+      return null;
     }
 
     // 旋律模式：按谱面在指定轨道生成方块
@@ -185,6 +313,8 @@
       }
       this.blocks = this.blocks.filter(b => {
         if (b.hit) return true;
+        if (b.holding) return true; // 正在按住的长按方块不清除
+
         const bottom = b.y + b.h;
         if (bottom > hitY - gap) { b.el.remove(); return false; }
         return true;
@@ -255,6 +385,7 @@
       this.lastFrame = now;
       this.elapsed = (now - this.startTime) / 1000;
 
+
       // 渐恢复加速（旋律模式固定速度，保证与音乐同步）
       if (this.steadySpeed) {
         this.speedScale = 1;
@@ -273,6 +404,13 @@
       const hitY = this.container.clientHeight * 0.86;
       this.blocks.forEach(b => {
         if (b.hit || b.missed) return;
+        // 正在按住的长按方块：继续下落，直到顶边过完判定线（整块通过）才算完成
+        if (b.hold && b.holding) {
+          b.y += this.opts.speed * this.speedScale * dt;
+          b.el.style.top = b.y + "px";
+          if (b.y >= hitY) this._completeHold(b);
+          return;
+        }
         b.y += this.opts.speed * this.speedScale * dt;
         b.el.style.top = b.y + "px";
         if (b.y + b.h > hitY + this.container.clientHeight * 0.16) {
@@ -284,6 +422,7 @@
         }
       });
       this.blocks = this.blocks.filter(b => {
+        if (b.hit) return false; // 长按完成的方块从列表中移除
         if (b.y > this.container.clientHeight + 50) { b.el.remove(); return false; }
         return true;
       });
@@ -302,6 +441,8 @@
       this.running = false;
       this.blocks.forEach(b => b.el.remove());
       this.blocks = [];
+      this.activeHolds = {};
+      this.holdPointer = {};
       if (this.pendingHint) { this.pendingHint.remove(); this.pendingHint = null; }
     }
   }

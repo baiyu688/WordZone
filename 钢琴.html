@@ -29,11 +29,16 @@
       </div>
     </div>
 
-    <div class="row" style="margin:14px 0">
-      <span class="muted">单词本：</span>
-      <button class="btn blue" id="bank4Btn">四级词库</button>
-      <button class="btn purple" id="bank6Btn">六级词库</button>
-      <span class="tag" id="bankTag">四级</span>
+    <div style="margin:14px 0;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="muted">难度（方块数量 + 下落速度）</span>
+        <span class="tag" id="diffTag">普通 · 4</span>
+      </div>
+      <input type="range" id="difficultyRange" min="1" max="10" step="0.5" value="4" style="width:100%">
+      <div style="display:flex;justify-content:space-between">
+        <span class="muted" style="font-size:12px">方块少 · 慢</span>
+        <span class="muted" style="font-size:12px">方块多 · 快</span>
+      </div>
     </div>
 
     <div class="row" style="margin:10px 0">
@@ -46,7 +51,7 @@
     <div class="row" style="margin-top:18px">
       <button class="btn primary big" id="startBtn">立即开始</button>
     </div>
-    <p class="muted" style="text-align:center;margin-top:8px">默认：单人模式 + 四级词库</p>
+    <p class="muted" style="text-align:center;margin-top:8px">默认：单人模式 · 难度可在上方自由调节</p>
   </section>
 
   <!-- 曲目选择页 -->
@@ -54,11 +59,7 @@
     <h2 class="title">🎵 选择曲目</h2>
     <div id="songList"></div>
     <div class="row" style="margin-top:14px">
-      <span class="muted">难度（块速）：</span>
-      <input type="range" id="speedRange" min="2" max="10" step="0.5" value="4">
-      <span id="speedVal" class="tag">4</span>
-    </div>
-    <div class="row" style="margin-top:14px">
+
       <button class="btn" id="songBackBtn">返回</button>
     </div>
   </section>
