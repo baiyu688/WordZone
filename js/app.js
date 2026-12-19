@@ -8,10 +8,27 @@
     { id: "wait-for-me", name: "🎵 Wait For Me", duration: 240, audioUrl: "wait%20for%20me.mp3", level: 1 }
   ];
 
+  // 判断当前设备/浏览器能否播放该音频（iOS Safari 不支持 Ogg Vorbis）
+  function mimeOf(url) {
+    const u = (url || "").toLowerCase();
+    if (u.endsWith(".ogg") || u.endsWith(".oga")) return "audio/ogg";
+    if (u.endsWith(".mp3")) return "audio/mpeg";
+    if (u.endsWith(".m4a") || u.endsWith(".aac")) return "audio/mp4";
+    if (u.endsWith(".wav")) return "audio/wav";
+    return "audio/mpeg";
+  }
+  function canPlaySong(url) {
+    try {
+      const a = document.createElement("audio");
+      return !!a.canPlayType && a.canPlayType(mimeOf(decodeURIComponent(url))) !== "";
+    } catch (e) { return true; }
+  }
+
   const state = {
     mode: "single",
     bankKey: "cet4",
-    song: DEFAULT_SONGS[0],
+    // 默认选第一首「当前设备能播放」的曲目，避免手机(iOS)默认落到不支持的 .ogg 上导致没歌
+    song: DEFAULT_SONGS.find(s => s.audioUrl && canPlaySong(s.audioUrl)) || DEFAULT_SONGS[0],
     speed: 4
   };
 
@@ -85,10 +102,13 @@
       div.innerHTML = `
         <div class="info">
           <span class="name">${song.name} ${passed ? "✅" : ""}${selected ? '<span class="cur-badge">✓ 当前</span>' : ""}</span>
-          <span class="meta">时长 ${song.duration}s · ${song.audioUrl ? "🎵 有音乐" : "无音乐"}</span>
+          <span class="meta">时长 ${song.duration}s · ${song.audioUrl ? (canPlaySong(song.audioUrl) ? "🎵 有音乐" : "⚠️ 当前设备不支持此格式") : "无音乐"}</span>
         </div>
         <button class="btn ${selected ? "ghost" : "blue"}" style="padding:6px 14px;font-size:13px">${selected ? "✓ 已选" : "选择"}</button>`;
       div.querySelector("button").onclick = () => {
+        if (song.audioUrl && !canPlaySong(song.audioUrl)) {
+          alert("当前设备/浏览器无法播放该音频格式（如 iOS 不支持 .ogg），请换用其它曲目。");
+        }
         state.song = song;
         show("homePage");
       };
