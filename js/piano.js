@@ -106,16 +106,20 @@
       // 多点触摸：逐触点处理，平板/手机两人可同时按住不同轨道
       this._touchStartHandler = (e) => {
         if (!this.running) return;
-        e.preventDefault();
         const list = e.changedTouches || [];
+        let hitTrackKey = false;
         for (let i = 0; i < list.length; i++) {
           const tc = list[i];
           const el = tc.target && tc.target.closest ? tc.target.closest(".track-key") : null;
           if (!el) continue;
+          hitTrackKey = true;
           const idx = +el.dataset.track;
           this.touchMap[tc.identifier] = idx;
           this.press(idx);
         }
+        // 仅当真正触摸到游戏琴键时才阻止默认行为；触摸其它区域（如竞技模式局部挂载的
+        // 单词卡片选项）不拦截，否则会阻止浏览器合成 click 事件，表现为「点单词没反应」
+        if (hitTrackKey) e.preventDefault();
       };
       this.container.addEventListener("touchstart", this._touchStartHandler, { passive: false });
       this._touchEndHandler = (e) => {
