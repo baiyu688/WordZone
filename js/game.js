@@ -71,10 +71,10 @@
         // 双人协作：单屏八轨道，左 4 轨 asdf / 右 4 轨 hjkl，共享生命
         buildPlayer("双人协作", playArea, ["a","s","d","f","h","j","k","l"], ["A","S","D","F","H","J","K","L"], 8);
       } else if (mode === "versus") {
-        // 双人竞技：宽屏左右分屏；手机窄屏上下分屏
-        const isMobile = window.innerWidth <= 600;
+        // 电脑（鼠标/pointer:fine）左右分屏；平板/手机（触摸设备 pointer:coarse）上下两头、上方旋转180°面对面
+        const isTouchDevice = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
         playArea.style.display = "flex";
-        playArea.style.flexDirection = isMobile ? "column" : "row";
+        playArea.style.flexDirection = isTouchDevice ? "column" : "row";
         const p1Wrap = document.createElement("div");
         p1Wrap.className = "play-area";
         p1Wrap.style.flex = "1";
@@ -83,13 +83,10 @@
         p2Wrap.className = "play-area";
         p2Wrap.style.flex = "1";
         p2Wrap.style.position = "relative";
-        if (isMobile) {
-          // 手机上下分屏：上半屏整体旋转 180°，两人面对面、各点自己一头的按键
-          p1Wrap.style.transform = "rotate(180deg)";
-        }
+        if (isTouchDevice) p1Wrap.style.transform = "rotate(180deg)";
         playArea.appendChild(p1Wrap);
         playArea.appendChild(p2Wrap);
-        const statPos = isMobile ? "bottom" : "top";
+        const statPos = isTouchDevice ? "bottom" : "top";
         buildPlayer("玩家A", p1Wrap, ["a","s","d","f"], ["A","S","D","F"], 4, statPos);
         buildPlayer("玩家B", p2Wrap, ["h","j","k","l"], ["H","J","K","L"], 4, statPos);
       }

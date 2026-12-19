@@ -97,7 +97,7 @@ button { font-family: inherit; cursor: pointer; border: none; outline: none; }
 .game-header .stat span { color: var(--soft); font-weight: 400; }
 .play-area { position: relative; flex: 1; overflow: hidden; background: linear-gradient(180deg, #FDF6FB, #EEF6FF); }
 /* 双人同屏多点触控：禁止浏览器把触摸当成缩放/滚动手势，保证两边手指可同时点击 */
-.play-area, .track-key { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
+#gamePage, .play-area, .tracks, .track, .track-key { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
 .tracks { position: absolute; inset: 0; display: flex; }
 .track {
   flex: 1; position: relative; border-right: 1px dashed rgba(150,150,200,.18);
