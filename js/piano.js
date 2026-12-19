@@ -29,12 +29,6 @@
       // 旋律谱面模式：关闭自动随机出块，改由外部按谱面 spawnAt 生成；固定速度保证音画同步
       this.autoSpawn = opts.autoSpawn !== false;
       this.steadySpeed = !!opts.steadySpeed;
-      this.resumePending = false;     // 答题后等待玩家重击失误块
-      this.pendingBlock = null;
-      this.pendingTrack = null;
-      this.lastMissBlock = null;
-      this.lastMissTrack = null;
-      this.pendingHint = null;
       this._buildTracks();
       this._bindInput();
     }
@@ -135,17 +129,6 @@
     }
 
     press(trackIdx) {
-      // 答题后等待重击失误块
-      if (this.resumePending) {
-        if (trackIdx === this.pendingTrack) this._resumeFromPending();
-        else {
-          // 提示点错轨道
-          const k = this.tracks[trackIdx].keyEl;
-          k.style.boxShadow = "0 0 12px #f0a0b0";
-          setTimeout(() => { if (!this.resumePending) k.style.boxShadow = ""; }, 200);
-        }
-        return;
-      }
       if (this.paused) return;
       const key = this.tracks[trackIdx].keyEl;
       key.classList.add("pressed");
@@ -170,8 +153,6 @@
         this.opts.onHit && this.opts.onHit(this);
       } else {
         // 点空 = 失误
-        this.lastMissBlock = null;
-        this.lastMissTrack = trackIdx;
         this._miss();
       }
     }
@@ -276,63 +257,6 @@
       });
     }
 
-    // 答题完成后调用：暂停下落，高亮失误块，等待玩家重击
-    enterResumePending() {
-      this.resumePending = true;
-      this.paused = true;
-      this.pendingTrack = this.lastMissTrack;
-      // 高亮失误块（漏弹时）
-      if (this.lastMissBlock && this.lastMissBlock.el && this.lastMissBlock.el.parentNode) {
-        this.pendingBlock = this.lastMissBlock;
-        const hitY = this.container.clientHeight * 0.86;
-        this.pendingBlock.y = hitY - this.pendingBlock.h - 8;
-        this.pendingBlock.missed = false;
-        this.pendingBlock.el.style.top = this.pendingBlock.y + "px";
-        this.pendingBlock.el.style.opacity = 1;
-        this.pendingBlock.el.style.boxShadow = "0 0 18px #f0a0b0";
-        this.pendingBlock.el.style.border = "3px solid #f0a0b0";
-      } else if (this.pendingTrack != null) {
-        // 点错失误：高亮对应轨道键
-        this.tracks[this.pendingTrack].keyEl.style.boxShadow = "0 0 18px #f0a0b0";
-      }
-      this._showPendingHint();
-    }
-
-    _showPendingHint() {
-      if (this.pendingHint) this.pendingHint.remove();
-      const hint = document.createElement("div");
-      hint.style.cssText = "position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.92);padding:10px 18px;border-radius:14px;box-shadow:0 6px 18px rgba(150,150,200,.3);font-weight:600;color:#b35a72;z-index:6;text-align:center";
-      const keyLbl = this.keyLabels[this.pendingTrack] || "该轨道";
-      hint.innerHTML = `👉 点击高亮钢琴块 / 按 <b>${keyLbl}</b> 键继续<br><span style="font-size:12px;color:#8A8AA0;font-weight:400">将从慢速逐渐恢复</span>`;
-      this.container.appendChild(hint);
-      this.pendingHint = hint;
-    }
-
-    _resumeFromPending() {
-      // 清除高亮与提示
-      if (this.pendingHint) { this.pendingHint.remove(); this.pendingHint = null; }
-      if (this.pendingBlock) { this.pendingBlock.el.remove(); this.pendingBlock = null; }
-      if (this.pendingTrack != null) this.tracks[this.pendingTrack].keyEl.style.boxShadow = "";
-      this.lastMissBlock = null;
-      this.resumePending = false;
-      // 从低速开始，3 秒内线性加速回正常；旋律模式保持匀速以维持同步
-      if (this.steadySpeed) { this.speedScale = 1; this.accelerating = false; }
-      else { this.speedScale = 0.3; this.accelerating = true; }
-      this.paused = false;
-      this.lastFrame = performance.now();
-      this._loop();
-      this.opts.onResumed && this.opts.onResumed(this);
-    }
-
-    // 供其他引擎在失误引擎恢复时一起低速恢复
-    resumeWithAccel() {
-      this.paused = false;
-      this.speedScale = 0.3;
-      this.accelerating = true;
-      this.lastFrame = performance.now();
-      this._loop();
-    }
-
     _loop() {
       if (!this.running || this.paused) return;
       const now = performance.now();
@@ -364,8 +288,6 @@
         if (b.y + b.h > hitY + this.container.clientHeight * 0.16) {
           b.missed = true;
           b.el.style.opacity = 0.3;
-          this.lastMissBlock = b;
-          this.lastMissTrack = b.track;
           this._miss();
         }
       });
@@ -390,7 +312,6 @@
       this.blocks.forEach(b => b.el.remove());
       this.blocks = [];
       this.pointers = {};
-      if (this.pendingHint) { this.pendingHint.remove(); this.pendingHint = null; }
     }
   }
 

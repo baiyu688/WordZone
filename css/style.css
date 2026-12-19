@@ -87,13 +87,15 @@ button { font-family: inherit; cursor: pointer; border: none; outline: none; }
 .menu-item p { font-size: 13px; color: var(--soft); }
 
 /* 弹奏页 */
-/* 高度优先用 JS 量到的真实可视高度（--app-h），避免手机地址栏/工具栏把 100vh 撑大、
-   把上下分屏里下面那一半的琴键裁到屏幕外 */
-#gamePage { display: flex; flex-direction: column; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
-/* 游戏中锁死页面滚动：手机上两指同时按下很容易被判成滚动/缩放手势，
-   浏览器会取消触摸（touchcancel），表现就是「另一个人的键点不动」 */
-body.playing { overflow: hidden; overscroll-behavior: none; touch-action: none; }
-body.playing .wrap { padding: 0; max-width: none; }
+#gamePage { display: flex; flex-direction: column; height: 100vh; }
+/* 只有触屏设备才铺满整屏：高度用 JS 量到的真实可视高度（--app-h），并锁死页面滚动手势，
+   否则手机地址栏/工具栏会把 100vh 撑大、把上下分屏里下面那一半的琴键裁到屏幕外。
+   电脑保持原来的卡片宽度和留白。 */
+@media (pointer: coarse) {
+  #gamePage { height: 100dvh; height: var(--app-h, 100dvh); }
+  body.playing { overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  body.playing .wrap { padding: 0; max-width: none; }
+}
 /* 单词卡片内部仍允许纵向滚动 */
 .overlay .word-card { touch-action: pan-y; }
 .game-header {
@@ -139,15 +141,6 @@ body.playing .wrap { padding: 0; max-width: none; }
   background: rgba(255,255,255,.82); padding: 1px 8px; border-radius: 999px;
   box-shadow: 0 1px 4px rgba(150,150,200,.25);
 }
-.combo-badge {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
-  font-size: 48px; font-weight: 800; color: rgba(255,180,200,.6); pointer-events: none;
-}
-
-/* 双人分屏 */
-.dual { display: flex; height: 100%; }
-.dual .play-area { flex: 1; }
-
 /* 竞技分屏内各自的分数/复活浮标 */
 .player-stat {
   position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
