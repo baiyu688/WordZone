@@ -1,304 +1,277 @@
-// 钢琴块引擎：4 轨道下落、判定、命中/失误、复活后等重击+低速渐恢复
+// 钢琴块核心引擎（重写版）
+// 一块弹奏区 = 若干轨道 + 下落的方块；只负责三件事：
+//   1) 按固定间隔出方块   2) 判定点击（命中 / 失误）   3) 把结果回调给 game.js
 (function () {
-  const COLORS = ["#FFD6E0", "#CDE7FF", "#FFF3C4", "#D4F4DD", "#E6D7FF", "#FFE0CC", "#C9F0E8", "#FFD9B3"];
-  const TRACK_COUNT = 4;
+  const COLORS = ["#FFD6E0", "#CDE7FF", "#FFF3C4", "#D4F4DD", "#E6D7FF", "#FFE0CC", "#C9F0E8", "#D8F0FF"];
 
-  class PianoEngine {
-    constructor(container, opts) {
-      this.container = container;
-      this.opts = opts;
-      this.keyMap = (opts.keyMap || ["a","s","d","f"]).map(k => k.toLowerCase());
-      this.keyLabels = (opts.keyLabels || this.keyMap.map(k => k.toUpperCase()));
-      this.trackCount = opts.trackCount || this.keyMap.length || TRACK_COUNT;
-      this.tracks = [];
-      this.blocks = [];
-      this.score = 0;
-      this.combo = 0;
-      this.maxCombo = 0;
-      this.missCount = 0;
-      this.running = false;
-      this.paused = false;
-      this.startTime = 0;
-      this.lastSpawn = 0;
-      this.lastFrame = 0;
-      this.elapsed = 0;
-      this.pointers = {};      // pointerId / touch.identifier -> trackIdx（每个触点独立，用于去重）
-      // 旋律谱面模式：关闭自动随机出块，改由外部按谱面 spawnAt 生成
-      this.autoSpawn = opts.autoSpawn !== false;
-      this.steadySpeed = !!opts.steadySpeed;
-      this._buildTracks();
-      this._bindInput();
-    }
+  function PianoEngine(container, opts) {
+    opts = opts || {};
+    this.container = container;
+    this.opts = opts;
+    this.trackCount = opts.trackCount || 4;
+    this.keyMap = opts.keyMap || ["a", "s", "d", "f"];
+    this.keyLabels = opts.keyLabels || ["A", "S", "D", "F"];
+    this.speed = opts.speed || 320;          // 方块下落速度 px/秒
+    this.interval = opts.interval || 600;    // 自动出块间隔 ms
+    this.duration = opts.duration || 60;     // 曲子时长 s
+    this.autoSpawn = opts.autoSpawn !== false;
 
-    _buildTracks() {
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.missCount = 0;
+
+    this.blocks = [];
+    this.pointers = {};
+    this.running = false;
+    this.paused = false;
+    this.elapsed = 0;
+
+    this._spawnAcc = 0;
+    this._last = 0;
+    this._raf = 0;
+
+    this._build();
+    this._bindInput();
+  }
+
+  PianoEngine.prototype = {
+    // ---------- 建界面 ----------
+    _build() {
       this.container.innerHTML = "";
-      const tracksEl = document.createElement("div");
-      tracksEl.className = "tracks";
+      const tracks = document.createElement("div");
+      tracks.className = "tracks";
+      this.tracks = [];
       for (let i = 0; i < this.trackCount; i++) {
         const t = document.createElement("div");
         t.className = "track";
         const key = document.createElement("div");
         key.className = "track-key";
-        key.style.background = COLORS[i % COLORS.length];
         key.textContent = this.keyLabels[i] || "";
-        key.dataset.track = i;
         t.appendChild(key);
-        tracksEl.appendChild(t);
+        tracks.appendChild(t);
         this.tracks.push({ el: t, keyEl: key });
       }
-      this.container.appendChild(tracksEl);
-      const hitLine = document.createElement("div");
-      hitLine.className = "hit-line";
-      this.container.appendChild(hitLine);
-    }
+      const line = document.createElement("div");
+      line.className = "hit-line";
+      this.container.appendChild(tracks);
+      this.container.appendChild(line);
+    },
 
+    // ---------- 输入：鼠标 / 手指 / 键盘 ----------
     _bindInput() {
-      this._keyHandler = (e) => {
-        if (!this.running) return;
-        if (e.repeat) return; // 忽略键盘长按产生的自动重复，避免误触与误判
-        const k = (e.key || "").toLowerCase();
-        const idx = this.keyMap.indexOf(k);
-        if (idx >= 0) { this.press(idx); e.preventDefault(); }
+      this._onKeyDown = (e) => {
+        if (!this.running || this.paused) return;
+        const i = this.keyMap.indexOf((e.key || "").toLowerCase());
+        if (i >= 0) { e.preventDefault(); this.press(i); }
       };
-      window.addEventListener("keydown", this._keyHandler);
+      window.addEventListener("keydown", this._onKeyDown);
 
-      // 鼠标 / 笔 / 触摸统一走 Pointer Events：每根手指有独立 pointerId，
-      // 两人同时按不同琴键时各自独立触发，不会被后来的手指覆盖，
-      // 也避免同一次按下被 pointer 和 touch 各判一次（会多判一次「点空」失误）。
+      this._onDown = (e) => {
+        if (!this.running || this.paused) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (this.pointers[e.pointerId] != null) return;   // 同一根手指重复上报
+        const i = this._trackAt(e.clientX);
+        if (i < 0) return;
+        this.pointers[e.pointerId] = i;
+        this.press(i);
+      };
+      this._onUp = (e) => { delete this.pointers[e.pointerId]; };
+
       if (window.PointerEvent) {
-        this._pointerDownHandler = (e) => {
-          if (!this.running) return;
-          const target = e.target && e.target.closest ? e.target.closest(".track-key") : null;
-          if (!target) return; // 单词卡片等其它区域不拦截，保证 click 正常
-          if (this.pointers[e.pointerId] != null) return;
-          e.preventDefault();
-          const idx = +target.dataset.track;
-          this.pointers[e.pointerId] = idx;
-          this.press(idx);
-        };
-        this.container.addEventListener("pointerdown", this._pointerDownHandler, { passive: false });
-        this._pointerEndHandler = (e) => {
-          delete this.pointers[e.pointerId];
-        };
-        window.addEventListener("pointerup", this._pointerEndHandler);
-        window.addEventListener("pointercancel", this._pointerEndHandler);
+        this.container.addEventListener("pointerdown", this._onDown);
+        this.container.addEventListener("pointerup", this._onUp);
+        this.container.addEventListener("pointercancel", this._onUp);
+        // 老浏览器退回 touch / mouse
       } else {
-        // 老浏览器（无 Pointer Events）退回触摸事件，同样按 identifier 逐指处理
-        this._touchStartHandler = (e) => {
-          if (!this.running) return;
+        this._onTouchStart = (e) => {
+          if (!this.running || this.paused) return;
           const list = e.changedTouches || [];
-          let hitTrackKey = false;
-          for (let i = 0; i < list.length; i++) {
-            const tc = list[i];
-            const el = tc.target && tc.target.closest ? tc.target.closest(".track-key") : null;
-            if (!el) continue;
-            hitTrackKey = true;
-            const idx = +el.dataset.track;
-            this.pointers[tc.identifier] = idx;
-            this.press(idx);
-          }
-          if (hitTrackKey) e.preventDefault();
+          for (let i = 0; i < list.length; i++) this.press(this._trackAt(list[i].clientX));
         };
-        this.container.addEventListener("touchstart", this._touchStartHandler, { passive: false });
-        this._touchEndHandler = (e) => {
-          const list = e.changedTouches || [];
-          for (let i = 0; i < list.length; i++) {
-            delete this.pointers[list[i].identifier];
-          }
-        };
-        this.container.addEventListener("touchend", this._touchEndHandler);
-        this.container.addEventListener("touchcancel", this._touchEndHandler);
+        this.container.addEventListener("touchstart", this._onTouchStart, { passive: true });
+        this.container.addEventListener("mousedown", this._onDown);
+        document.addEventListener("mouseup", this._onUp);
       }
-    }
+    },
 
-    unbind() {
-      window.removeEventListener("keydown", this._keyHandler);
-      if (this._pointerDownHandler) {
-        this.container.removeEventListener("pointerdown", this._pointerDownHandler);
-        window.removeEventListener("pointerup", this._pointerEndHandler);
-        window.removeEventListener("pointercancel", this._pointerEndHandler);
-      }
-      if (this._touchStartHandler) {
-        this.container.removeEventListener("touchstart", this._touchStartHandler);
-        this.container.removeEventListener("touchend", this._touchEndHandler);
-        this.container.removeEventListener("touchcancel", this._touchEndHandler);
-      }
-    }
+    _trackAt(clientX) {
+      const r = this.container.getBoundingClientRect();
+      if (!r.width) return -1;
+      const x = clientX - r.left;
+      if (x < 0 || x > r.width) return -1;
+      const i = Math.floor(x / (r.width / this.trackCount));
+      return Math.max(0, Math.min(this.trackCount - 1, i));
+    },
 
+    // ---------- 判定 ----------
     press(trackIdx) {
-      if (this.paused) return;
-      const key = this.tracks[trackIdx].keyEl;
-      key.classList.add("pressed");
-      setTimeout(() => key.classList.remove("pressed"), 80);
-      const hitY = this.container.clientHeight * 0.86;
-      const candidates = this.blocks.filter(b => b.track === trackIdx && !b.hit && !b.missed);
+      if (!this.running || this.paused) return;
+      if (trackIdx < 0) return;
+      const t = this.tracks[trackIdx];
+      if (t) {
+        t.keyEl.classList.add("pressed");
+        setTimeout(() => t.keyEl.classList.remove("pressed"), 80);
+      }
+      const h = this.container.clientHeight;
+      const hitY = h * 0.86;      // 判定线
+      const win = h * 0.18;       // 判定窗口（线上下各 9%）
       let best = null, bestDist = Infinity;
-      candidates.forEach(b => {
-        const bottom = b.y + b.h;
-        const dist = Math.abs(bottom - hitY);
-        if (dist < bestDist) { bestDist = dist; best = b; }
-      });
-      const judgeWindow = this.container.clientHeight * 0.18;
-      if (best && bestDist < judgeWindow) {
-        // 命中后立即移除方块，不在界面上残留图案
-        best.hit = true;
-        best.el.remove();
-        this.blocks = this.blocks.filter(b => b !== best);
+      for (let i = 0; i < this.blocks.length; i++) {
+        const b = this.blocks[i];
+        if (b.dead || b.track !== trackIdx) continue;
+        const d = Math.abs(b.y + b.h - hitY);
+        if (d < bestDist) { bestDist = d; best = b; }
+      }
+      if (best && bestDist <= win) {
+        best.dead = true;
+        if (best.el) best.el.remove();
         this.score += 10 + Math.floor(this.combo / 5) * 2;
         this.combo++;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
         this.opts.onHit && this.opts.onHit(this);
       } else {
-        // 点空 = 失误
         this._miss();
       }
-    }
+    },
 
     _miss() {
       this.combo = 0;
       this.missCount++;
       this.opts.onMiss && this.opts.onMiss(this);
-    }
+    },
 
-    _spawn(trackIdx) {
-      const h = this.container.clientHeight;
-      const blockH = h * 0.12;
-      // 旋律模式：严格按谱面指定轨道出块（不随机换轨、不丢块），
-      // 保证双人竞技时两边谱面完全一致，同一个音符两边都能按
-      let track;
-      if (this.steadySpeed && trackIdx != null) {
-        track = ((trackIdx % this.trackCount) + this.trackCount) % this.trackCount;
-      } else {
-        // 随机模式：选一个不会与同轨道已有方块重叠的轨道；没有合适轨道则跳过
-        track = this._findFreeTrack(trackIdx, blockH);
-        if (track == null) return;
+    // ---------- 出块 ----------
+    _canPlace(track, bh) {
+      const gap = this.container.clientHeight * 0.02;
+      for (let i = 0; i < this.blocks.length; i++) {
+        const b = this.blocks[i];
+        if (b.dead || b.track !== track) continue;
+        // 新块占位区间 [-bh, 0]
+        if (b.y + b.h + gap > -bh && b.y - gap < 0) return false;
       }
-      const color = COLORS[track % COLORS.length];
+      return true;
+    },
+
+    spawn(trackIdx) {
+      if (!this.running) return;
+      const h = this.container.clientHeight;
+      const bh = h * 0.12;
+      let track = trackIdx;
+      if (track == null) {
+        const free = [];
+        for (let i = 0; i < this.trackCount; i++) if (this._canPlace(i, bh)) free.push(i);
+        if (!free.length) return;
+        track = free[Math.random() * free.length | 0];
+      }
+      if (!this._canPlace(track, bh)) return;
       const el = document.createElement("div");
       el.className = "block";
-      el.style.height = blockH + "px";
-      el.style.top = (-blockH) + "px";
-      el.style.background = color;
+      el.style.height = bh + "px";
+      el.style.top = (-bh) + "px";
+      el.style.background = COLORS[track % COLORS.length];
       this.tracks[track].el.appendChild(el);
-      this.blocks.push({ track: track, y: -blockH, h: blockH, hit: false, missed: false, el });
-    }
+      this.blocks.push({ track: track, y: -bh, h: bh, dead: false, missed: false, el: el });
+    },
 
-    // 选择可放置新方块的轨道：避开与同轨道未落完方块的重叠
-    _findFreeTrack(preferred, newH) {
-      const gap = this.container.clientHeight * 0.02;
-      const top = -newH, bottom = 0;
-      const canPlace = (t) => {
-        return !this.blocks.some(b => {
-          if (b.track !== t || b.hit || b.missed) return false;
-          return (b.y - gap) < bottom && (b.y + b.h + gap) > top;
-        });
-      };
-      if (preferred != null) {
-        const p = ((preferred % this.trackCount) + this.trackCount) % this.trackCount;
-        if (canPlace(p)) return p;
-      }
-      const order = [];
-      for (let i = 0; i < this.trackCount; i++) order.push(i);
-      for (let i = order.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
-      }
-      for (const t of order) { if (canPlace(t)) return t; }
-      return null;
-    }
-
-    // 旋律模式：按谱面在指定轨道生成方块
-    spawnAt(trackIdx) {
-      if (!this.running || this.paused) return;
-      this._spawn(trackIdx);
-    }
-
-    // 方块从顶部落到判定线（底边到 86% 高度）所需秒数，用于音画同步预生成
-    getTravelTime() {
-      const h = this.container.clientHeight;
-      const speed = this.opts.speed || 1;
-      return speed > 0 ? (h * 0.86) / speed : 0;
-    }
-
+    // ---------- 主循环 ----------
     start() {
+      if (this.running) return;
       this.running = true;
       this.paused = false;
-      this.startTime = performance.now();
-      this.lastFrame = this.startTime;
-      this.lastSpawn = 0;
-      this._loop();
-    }
+      this._last = performance.now();
+      this._tick = this._tick || ((now) => this._frame(now));
+      this._raf = requestAnimationFrame(this._tick);
+    },
 
-    pause() { this.paused = true; }
-    resume() { this.paused = false; this.lastFrame = performance.now(); this._loop(); }
+    _frame(now) {
+      if (!this.running) return;
+      const dt = Math.min(0.05, Math.max(0, (now - this._last) / 1000));
+      this._last = now;
+      if (!this.paused) this._step(dt);
+      if (this.running) this._raf = requestAnimationFrame(this._tick);
+    },
 
-    // 答题结束、恢复前调用：清掉判定点附近/已落入危险区的方块，保证恢复后方块离点击点有反应距离
-    clearDangerZone(minGapRatio) {
+    _step(dt) {
+      this.elapsed += dt;
       const h = this.container.clientHeight;
-      const hitY = h * 0.86;              // 判定线位置
-      let gap;
-      if (minGapRatio != null) {
-        gap = h * minGapRatio;
-      } else {
-        // 至少留约 1 秒的反应距离；高速时上限不超过 75% 屏高
-        const speed = this.opts.speed || 0; // px/s
-        gap = Math.min(h * 0.75, Math.max(h * 0.28, speed * 1.0));
-      }
-      this.blocks = this.blocks.filter(b => {
-        if (b.hit) return true;
-        const bottom = b.y + b.h;
-        if (bottom > hitY - gap) { b.el.remove(); return false; }
-        return true;
-      });
-    }
+      const hitY = h * 0.86;
 
-    _loop() {
-      if (!this.running || this.paused) return;
-      const now = performance.now();
-      const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
-      this.lastFrame = now;
-      this.elapsed = (now - this.startTime) / 1000;
-
-      // 生成块（旋律模式由谱面驱动；暂停/等待重击时不生成）
-      if (this.autoSpawn && now - this.startTime - this.lastSpawn > this.opts.density) {
-        this._spawn();
-        this.lastSpawn = now - this.startTime;
-      }
-
-      const hitY = this.container.clientHeight * 0.86;
-      this.blocks.forEach(b => {
-        if (b.hit || b.missed) return;
-        b.y += this.opts.speed * dt;
+      for (let i = 0; i < this.blocks.length; i++) {
+        const b = this.blocks[i];
+        if (b.dead) continue;
+        b.y += this.speed * dt;
         b.el.style.top = b.y + "px";
-        if (b.y + b.h > hitY + this.container.clientHeight * 0.16) {
+        if (!b.missed && b.y + b.h > hitY + h * 0.16) {
           b.missed = true;
           b.el.style.opacity = 0.3;
           this._miss();
+          if (this.paused) return;   // 失误可能已经触发答题暂停
         }
-      });
+      }
       this.blocks = this.blocks.filter(b => {
-        if (b.hit) return false; // 已命中的方块直接移除
-        if (b.y > this.container.clientHeight + 50) { b.el.remove(); return false; }
+        if (b.dead) return false;
+        if (b.missed && b.y > h) { b.el.remove(); return false; }
         return true;
       });
 
-      if (this.opts.duration && this.elapsed >= this.opts.duration) {
-        this.running = false;
-        this.blocks.forEach(b => b.el.remove());
-        this.blocks = [];
-        this.opts.onEnd && this.opts.onEnd(this);
-        return;
+      if (this.autoSpawn) {
+        this._spawnAcc += dt * 1000;
+        while (this._spawnAcc >= this.interval) {
+          this._spawnAcc -= this.interval;
+          this.spawn();
+        }
       }
-      requestAnimationFrame(() => this._loop());
-    }
 
+      if (this.elapsed >= this.duration) this._end();
+    },
+
+    _end() {
+      if (!this.running) return;
+      this.stop();
+      this.opts.onEnd && this.opts.onEnd(this);
+    },
+
+    // ---------- 控制 ----------
+    pause() { this.paused = true; },
+    resume() {
+      if (!this.running) return;
+      this.paused = false;
+      this._last = performance.now();
+    },
     stop() {
       this.running = false;
-      this.blocks.forEach(b => b.el.remove());
+      this.paused = false;
+      if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; }
+    },
+
+    // 答题结束后清掉判定线附近及已落下的方块，避免刚恢复就判失误
+    clearDangerZone() {
+      const h = this.container.clientHeight;
+      const limit = h * 0.86 - h * 0.1;
+      this.blocks = this.blocks.filter(b => {
+        if (b.dead) { if (b.el) b.el.remove(); return false; }
+        if (b.y + b.h > limit) { if (b.el) b.el.remove(); return false; }
+        return true;
+      });
+    },
+
+    destroy() {
+      this.stop();
+      window.removeEventListener("keydown", this._onKeyDown);
+      if (window.PointerEvent) {
+        this.container.removeEventListener("pointerdown", this._onDown);
+        this.container.removeEventListener("pointerup", this._onUp);
+        this.container.removeEventListener("pointercancel", this._onUp);
+      } else {
+        this.container.removeEventListener("touchstart", this._onTouchStart);
+        this.container.removeEventListener("mousedown", this._onDown);
+        document.removeEventListener("mouseup", this._onUp);
+      }
+      this.blocks.forEach(b => { if (b.el) b.el.remove(); });
       this.blocks = [];
-      this.pointers = {};
     }
-  }
+  };
 
   window.PianoEngine = PianoEngine;
 })();
