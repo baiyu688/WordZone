@@ -5,6 +5,14 @@
 
     start(config) {
       // config: { mode, bankKey, song, speed, onExit }
+      // 上一次对局没有正常退出（重复点「开始」）时先静默清掉，避免两局共用同一个音频元素互相打断
+      if (this.state) {
+        const old = this.state;
+        try { old.players.forEach(p => p.engine.stop()); } catch (e) {}
+        if (old.spawnRAF) { cancelAnimationFrame(old.spawnRAF); old.spawnRAF = 0; }
+        old.audio = null;
+        this.state = null;
+      }
       const mode = config.mode || "single";
       const song = config.song || { name: "默认练习曲", duration: 60 };
       const speed = config.speed || 4; // px per frame 转 px/s: speed*60
@@ -122,22 +130,14 @@
           state.audio.setAttribute("playsinline", "");
         } catch (e) {}
       }
-      // 此刻还在用户点击「开始」的手势里：先静音解锁一次。
-      // 手机浏览器只允许在手势内起播，等旋律分析完（fetch + 解码，数秒后）再 play
-      // 就会被拦截，表现就是「音乐有时有、有时没有」。
-      this._unlockAudio(state);
-
+      // 此刻仍在用户点击「开始」的手势里，直接起播并开局
       const startAll = () => {
         state.players.forEach(p => p.engine.start());
         this._updateStats();
         // 竞技：启动两侧交替出块调度器
         if (state.mode === "versus") this._startAlternatingSpawn(state);
       };
-
-      // 简化：不再按音乐旋律生成谱面，一律随机出块。
-      // 引擎默认 autoSpawn=true / steadySpeed=false，即按难度随机下落方块；
-      // 有音乐时仍走「缓冲就绪后起播」的流程，音乐只作背景，不参与出块。
-      this._startWhenAudioReady(startAll);
+      this._startMusic(startAll);
     },
 
     // 双人竞技：两侧共用一个「交替出块」调度器——每个节拍只给一侧生成方块，
@@ -174,78 +174,44 @@
       tick();
     },
 
-    // 等音乐缓冲好再开局：显示「正在加载音乐…」，就绪后起播并回调
-    _startWhenAudioReady(onReady, onAudioFail) {
-      if (!this.state || !this.state.audio) { this._loadingOverlay(false); onReady(); return; }
-      this._loadingOverlay(true, "正在加载音乐…");
-      this._ensureAudioReady().then(() => {
-        if (!this.state) return;
-        this._loadingOverlay(false);
-        this._startAudio(onAudioFail);
-        onReady();
-      });
-    },
-
-    // 等待音频缓冲到「可连续播放」（整首缓冲完或浏览器判定 canplaythrough），
-    // 超时则用当前已缓冲的部分继续，保证不会一直卡在加载页
-    _ensureAudioReady(timeout) {
+    // 在「开始」点击手势里直接起播音乐，然后开局。
+    // 页面打开时音频已预加载，所以不需要「先静音解锁、稍后再 play」那套两次播放，
+    // 那样两次 play/pause 会互相打断，浏览器会报 AbortError 并且真的没声音。
+    _startMusic(onReady) {
       const s = this.state;
-      const audio = s && s.audio;
-      if (!audio) return Promise.resolve(false);
-      const bufferedEnough = () => {
-        try {
-          const d = audio.duration;
-          if (!isFinite(d) || d <= 0) return false;
-          for (let i = 0; i < audio.buffered.length; i++) {
-            if (audio.buffered.end(i) >= d - 0.5) return true;
-          }
-        } catch (e) {}
-        return false;
+      let begun = false;
+      const begin = () => {
+        if (begun) return;
+        begun = true;
+        this._loadingOverlay(false);
+        onReady();
       };
-      if (bufferedEnough() || audio.readyState >= 4) return Promise.resolve(true);
-      return new Promise(resolve => {
-        let done = false;
-        const finish = (ok) => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          audio.removeEventListener("canplaythrough", onReady);
-          audio.removeEventListener("progress", onReady);
-          audio.removeEventListener("error", onError);
-          resolve(ok);
-        };
-        const onReady = () => { if (bufferedEnough() || audio.readyState >= 3) finish(true); };
-        const onError = () => finish(false);
-        const timer = setTimeout(() => finish(audio.readyState >= 2), timeout || 12000);
-        audio.addEventListener("canplaythrough", onReady);
-        audio.addEventListener("progress", onReady);
-        audio.addEventListener("error", onError);
-      });
-    },
-
-    // 借用「开始」点击手势先静音起播一次再暂停：解锁后异步 play() 才不会被手机浏览器拦截
-    _unlockAudio(state) {
-      const audio = state.audio;
-      if (!audio) return;
-      const restore = () => { try { audio.volume = 1; } catch (e) {} };
+      if (!s || !s.audio) { begin(); return; }
+      const a = s.audio;
+      s.audioIntent = true;
       try {
-        audio.volume = 0;
-        const ret = audio.play();
-        const done = () => {
-          // 旋律分析比解锁更快时，游戏可能已经在放了，此时不能再暂停
-          if (state.audioIntent) { restore(); return; }
-          try { audio.pause(); audio.currentTime = 0; } catch (e) {}
-          restore();
-        };
-        if (ret && ret.then) {
-          ret.then(done, (err) => {
-            console.warn("[音乐] 手势解锁失败：", err && err.name, err && err.message);
-            restore();
-          });
-        } else done();
-        // 兜底：play() 的 Promise 迟迟不返回时也不能让音量一直停在 0（否则整局没有声音）
-        setTimeout(restore, 1500);
-      } catch (e) { restore(); }
+        a.volume = 1;
+        a.currentTime = 0;   // 从头开始；只 seek 不 pause，避免打断正在进行的 play()
+      } catch (e) {}
+      this._loadingOverlay(true, "正在加载音乐…");
+      let ret = null;
+      try { ret = a.play(); } catch (e) {
+        console.warn("[音乐] play() 抛错：", e && e.name, e && e.message);
+        ret = null;
+      }
+      if (ret && ret.then) {
+        ret.then(() => { s.audioActive = true; begin(); }, (err) => {
+          // 自己主动暂停（答题）导致的 AbortError 不算被拦截
+          if (err && err.name === "AbortError") { begin(); return; }
+          console.warn("[音乐] 播放被拒绝：", err && err.name, err && err.message, "url=", s.song && s.song.audioUrl);
+          s.audioActive = false;
+          // 被拦截时等下一次触碰（新的用户手势）自动重试，不吃掉开局
+          this._retryAudioOnGesture();
+          begin();
+        });
+      } else { s.audioActive = true; begin(); }
+      // 兜底：play() 迟迟不返回也不让游戏卡在「正在加载音乐…」
+      setTimeout(begin, 3000);
     },
 
     // 正式起播：成功才算「音乐在跑」；失败则等下一次触碰自动重试（不打扰玩家）
@@ -262,6 +228,8 @@
         ret.then(() => {
           s.audioActive = true;
         }, (err) => {
+          // 自己主动暂停（答题暂停音乐）导致的 AbortError 不算被拦截
+          if (err && err.name === "AbortError") return;
           console.warn("[音乐] 播放被拒绝：", err && err.name, err && err.message, "url=", s.song && s.song.audioUrl);
           s.audioActive = false;
           this._retryAudioOnGesture();
