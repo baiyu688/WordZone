@@ -32,17 +32,26 @@
     speed: 4
   };
 
-  // 读取内置音乐的真实时长，避免硬编码与文件实际不符
+  // 打开网页即预加载所有内置曲目：顺便读真实时长，并缓存音频元素，
+  // 开局时直接复用已缓冲好的那一个，不用再等加载
+  const audioCache = {};
   DEFAULT_SONGS.forEach(song => {
+    if (!song.audioUrl) return;
     try {
-      const probe = new Audio(song.audioUrl);
-      probe.addEventListener("loadedmetadata", () => {
-        if (isFinite(probe.duration) && probe.duration > 0) {
-          song.duration = Math.round(probe.duration);
+      const el = new Audio();
+      el.preload = "auto";
+      el.src = song.audioUrl;
+      el.addEventListener("loadedmetadata", () => {
+        if (isFinite(el.duration) && el.duration > 0) {
+          song.duration = Math.round(el.duration);
         }
       });
+      el.load();
+      audioCache[song.audioUrl] = el;
     } catch (e) {}
   });
+  // 供 Game.start 复用预加载好的音频元素
+  window.AppAudio = { cache: audioCache };
 
   const $ = (id) => document.getElementById(id);
 
