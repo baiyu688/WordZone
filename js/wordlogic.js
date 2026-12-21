@@ -1,8 +1,8 @@
 // 单词逻辑接口
 // 统一为钢琴块提供「取词 / 生成选项」能力，作为游戏与单词来源之间的接口层：
 //   · 若首页已通过「选词」设置本次考察单词（与其他小游戏同款的 wordzone_session_words），
-//     则优先使用这批词，题型为「看英文选中文」；
-//   · 否则完全沿用游戏原有的四/六级词库（WORD_BANK）与「词性 + 释义」题型，原功能不变。
+//     则优先使用这批词，题型为「看中文选英文」；
+//   · 否则完全沿用游戏原有的四/六级词库（WORD_BANK），题型同为「看中文选英文」。
 (function () {
   const SESSION_KEY = 'wordzone_session_words';
   const WB_KEY = 'wordzone_wordbook_v1';
@@ -57,51 +57,36 @@
       return { word: it.word, pos: it.pos, meaning: it.meaning, raw: it, source: 'bank' };
     },
 
-    // 生成 4 个选项，结构与原有 makeOptions 一致：[{ pos, meaning, correct }]
+    // 生成 4 个选项（题干给中文释义，选项给英文单词）：1 正确 + 3 干扰
     options(item, bankKey) {
+      const correct = { word: item.word, correct: true };
+      const picked = [];
+      const seen = {};
+      if (item.word) seen[item.word] = 1;
+      const pushWord = (en) => {
+        if (picked.length >= 3) return;
+        const w = String(en == null ? '' : en);
+        if (!w || seen[w]) return;
+        seen[w] = 1;
+        picked.push({ word: w, correct: false });
+      };
       if (hasSession) {
-        // 看英文选中文：1 正确 + 3 干扰（干扰取自单词本已背单词，其次本批选词）
-        const distPool = (learnedAll.length ? learnedAll : sessionWords);
-        const seen = {};
-        const wrongs = [];
-        distPool.forEach(w => {
-          if (!w || !w.cn) return;
-          const cn = String(w.cn);
-          if (cn === item.meaning) return;
-          if (seen[cn]) return;
-          seen[cn] = 1;
-          wrongs.push(cn);
-        });
-        shuffle(wrongs);
-        const picked = wrongs.slice(0, 3);
-        // 兜底：干扰不足 3 个时，从本批选词补
+        // 干扰项取自单词本已背单词，其次本批选词
+        const distPool = learnedAll.length ? learnedAll : sessionWords;
+        const byCn = shuffle(distPool.slice());
+        byCn.forEach(w => pushWord(w.en));
+        if (picked.length < 3) sessionWords.forEach(w => pushWord(w.en));
+      } else {
+        // —— 回退：原有四/六级词库，同词性优先 ——
+        const bank = (window.WORD_BANK && (window.WORD_BANK[bankKey] || window.WORD_BANK.cet4)) || [];
+        const samePos = shuffle(bank.filter(w => w.pos === item.pos && w.word !== item.word));
+        samePos.forEach(w => pushWord(w.word));
         if (picked.length < 3) {
-          sessionWords.forEach(w => {
-            if (picked.length >= 3) return;
-            const cn = String(w.cn || '');
-            if (!cn || cn === item.meaning) return;
-            if (picked.indexOf(cn) >= 0) return;
-            picked.push(cn);
-          });
-        }
-        const opts = [{ pos: '', meaning: item.meaning, correct: true }]
-          .concat(picked.map(cn => ({ pos: '', meaning: cn, correct: false })));
-        return shuffle(opts);
-      }
-      // —— 回退：原有「同词性优先」干扰项逻辑 ——
-      const bank = (window.WORD_BANK && (window.WORD_BANK[bankKey] || window.WORD_BANK.cet4)) || [];
-      const correct = { pos: item.pos, meaning: item.meaning, correct: true };
-      const samePos = bank.filter(w => w.pos === item.pos && w.word !== item.word && w.meaning !== item.meaning);
-      shuffle(samePos);
-      const distractors = samePos.slice(0, 3).map(w => ({ pos: w.pos, meaning: w.meaning, correct: false }));
-      if (distractors.length < 3) {
-        const others = bank.filter(w => w.word !== item.word && w.meaning !== item.meaning && !distractors.find(d => d.meaning === w.meaning));
-        shuffle(others);
-        while (distractors.length < 3 && others.length) {
-          distractors.push({ pos: others[0].pos, meaning: others.shift().meaning, correct: false });
+          const others = shuffle(bank.filter(w => w.word !== item.word));
+          others.forEach(w => pushWord(w.word));
         }
       }
-      return shuffle([correct, ...distractors]);
+      return shuffle([correct].concat(picked));
     }
   };
 
