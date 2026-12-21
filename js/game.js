@@ -96,30 +96,17 @@
         state.players.forEach(p => { p.engine.autoSpawn = false; });
       }
 
-      // 准备音频（作为背景音乐；页面打开时已在 AppAudio.cache 里预加载，这里直接复用）
+      // 准备音频（旋律模式下作为出块与音画同步的时间基准）
       if (song.audioUrl) {
         try {
-          const cached = window.AppAudio && window.AppAudio.cache && window.AppAudio.cache[song.audioUrl];
-          if (cached) {
-            state.audio = cached;
-            try { cached.pause(); cached.currentTime = 0; cached.volume = 1; } catch (e) {}
-            if (!cached._mpbErrBound) {
-              cached._mpbErrBound = true;
-              cached.addEventListener("error", () => {
-                const err = cached.error;
-                console.warn("[音乐] 加载失败 code=", err && err.code, "url=", song.audioUrl);
-              });
-            }
-          } else {
-            state.audio = new Audio(song.audioUrl);
-            state.audio.preload = "auto";
-            // 音频文件 404 / 格式不支持时打到控制台，便于排查
-            state.audio.addEventListener("error", () => {
-              const err = state.audio && state.audio.error;
-              console.warn("[音乐] 加载失败 code=", err && err.code, "url=", song.audioUrl);
-            });
-          }
+          state.audio = new Audio(song.audioUrl);
+          state.audio.preload = "auto";
           state.audio.setAttribute("playsinline", "");
+          // 音频文件 404 / 格式不支持时打到控制台，便于排查
+          state.audio.addEventListener("error", () => {
+            const err = state.audio && state.audio.error;
+            console.warn("[音乐] 加载失败 code=", err && err.code, "url=", song.audioUrl);
+          });
         } catch (e) {}
       }
       // 此刻还在用户点击「开始」的手势里：先静音解锁一次。
@@ -289,20 +276,25 @@
     // 答题时暂停音乐：按玩家登记，避免两人同时答题时先答完的一方把音乐放起来
     _holdAudio(label) {
       const s = this.state;
-      if (!s || !s.audio) return false;
+      if (!s || !s.audio || !s.audioActive) return false;
+      // 竞技模式永不暂停音乐：旋律模式下音乐是两边共用的出块时钟，
+      // 一方答题就暂停会让另一方等不到新方块、被迫连判失误 → 两人都卡在弹题里。
+      // 这里只暂停失误方自己的引擎即可。
+      if (s.mode === "versus") return false;
       s.audioHolders = s.audioHolders || new Set();
       s.audioHolders.add(label);
-      try { if (!s.audio.paused) s.audio.pause(); } catch (e) {}
+      s.audio.pause();
       return true;
     },
 
-    // 答题结束恢复音乐：仍有玩家在答题就保持暂停；在点击「开始」的手势里起播才不会被拦截
+    // 答题结束恢复音乐：仍有玩家在答题就保持暂停
     _releaseAudio(label) {
       const s = this.state;
       if (!s || !s.audio || !s.audioHolders || !s.audioHolders.has(label)) return;
       s.audioHolders.delete(label);
       if (s.audioHolders.size) return;
-      if (!s.audioIntent && !s.audioActive) return;
+      if (!s.audioActive) return;
+      // 在点击「开始」的手势里起播才不会被拦截
       this._startAudio();
     },
 
@@ -380,8 +372,9 @@
       // 竞技：只暂停失误方、弹窗只覆盖该玩家半屏，互不影响；协作/单人：整局暂停
       if (isVersus) player.engine.pause();
       else s.players.forEach(p => p.engine.pause());
-      // 选单词期间音乐保持暂停（按玩家登记，两人同时答题时不会互相抢着放）
-      this._holdAudio(label);
+      // 答题期间暂停音乐（旋律模式下音频就是出块时钟）；按玩家登记，
+      // 两人同时答题时谁先答完都不会把音乐抢着放起来
+      const audioHeld = this._holdAudio(label);
 
       const word = window.WordCard.pickWord(s.bankKey);
       const opts = isVersus ? { mountEl: player.container } : {};
@@ -399,7 +392,7 @@
         // 恢复：竞技只恢复失误方，其他恢复全部
         if (isVersus) { if (!player.finished) { player.engine.clearDangerZone(); player.engine.resume(); } }
         else s.players.forEach(p => { if (!p.finished) { p.engine.clearDangerZone(); p.engine.resume(); } });
-        this._releaseAudio(label);
+        if (audioHeld) this._releaseAudio(label);
       });
     },
 
