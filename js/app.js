@@ -4,8 +4,8 @@
   const DEFAULT_SONGS = [
     { id: "lost-heartbeat", name: "🎵 遗失的心跳", duration: 243, audioUrl: "遗失的心跳.mp3", level: 1 },
     { id: "huayuji", name: "🎵 花雨纪", duration: 240, audioUrl: "花雨纪.mp3", level: 1 },
-    { id: "storie-brevi", name: "🎵 STORIE BREVI", duration: 210, audioUrl: "STORIE%20BREVI.mp3", level: 1 },
-    { id: "wait-for-me", name: "🎵 Wait For Me", duration: 240, audioUrl: "wait%20for%20me.mp3", level: 1 }
+    { id: "storie-brevi", name: "🎵 STORIE BREVI", duration: 210, audioUrl: "STORIE_BREVI.mp3", level: 1 },
+    { id: "wait-for-me", name: "🎵 Wait For Me", duration: 240, audioUrl: "wait_for_me.mp3", level: 1 }
   ];
 
   // 判断当前设备/浏览器能否播放该音频（iOS Safari 不支持 Ogg Vorbis）
@@ -32,23 +32,59 @@
     speed: 4
   };
 
-  // 打开网页即预加载所有内置曲目：顺便读真实时长，并缓存音频元素，
-  // 开局时直接复用已缓冲好的那一个，不用再等加载
+  // 打开网页即预加载：顺便读真实时长，并缓存音频元素，开局时直接复用已缓冲好的那一个。
+  // 注意顺序——先加载「当前曲目」，加载完再一首一首补其它曲目。
+  // GitHub Pages 上并行拉 4 个 5MB 文件容易被 CDN 掐断连接（ERR_CONNECTION_CLOSED），
+  // 结果反而是真正要播的那首没缓冲、点开始没声音。
   const audioCache = {};
+  function cachedAudio(url) {
+    let el = audioCache[url];
+    if (el) return el;
+    el = new Audio();
+    el.preload = "auto";
+    el.src = url;
+    audioCache[url] = el;
+    return el;
+  }
+  function preloadOne(url) {
+    return new Promise(resolve => {
+      const el = cachedAudio(url);
+      if (!el) { resolve(); return; }
+      if (el.readyState >= 3) { resolve(); return; }
+      let done = false;
+      const fin = () => {
+        if (done) return;
+        done = true;
+        el.removeEventListener("canplay", fin);
+        el.removeEventListener("loadedmetadata", fin);
+        el.removeEventListener("error", fin);
+        resolve();
+      };
+      el.addEventListener("canplay", fin);
+      el.addEventListener("loadedmetadata", fin);
+      el.addEventListener("error", fin);
+      setTimeout(fin, 20000);
+      el.load();
+    });
+  }
   DEFAULT_SONGS.forEach(song => {
     if (!song.audioUrl) return;
-    try {
-      const el = new Audio();
-      el.preload = "auto";
-      el.src = song.audioUrl;
-      el.addEventListener("loadedmetadata", () => {
-        if (isFinite(el.duration) && el.duration > 0) {
-          song.duration = Math.round(el.duration);
-        }
-      });
-      el.load();
-      audioCache[song.audioUrl] = el;
-    } catch (e) {}
+    const el = cachedAudio(song.audioUrl);
+    el.addEventListener("loadedmetadata", () => {
+      if (isFinite(el.duration) && el.duration > 0) {
+        song.duration = Math.round(el.duration);
+      }
+    });
+  });
+  // 当前曲目优先，其余依次后台补齐
+  preloadOne(state.song.audioUrl).then(() => {
+    const rest = DEFAULT_SONGS.filter(s => s.audioUrl && s.audioUrl !== state.song.audioUrl);
+    const next = () => {
+      const s = rest.shift();
+      if (!s) return;
+      preloadOne(s.audioUrl).then(next, next);
+    };
+    next();
   });
   // 供 Game.start 复用预加载好的音频元素
   window.AppAudio = { cache: audioCache };
