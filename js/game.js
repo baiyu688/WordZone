@@ -42,8 +42,6 @@
         audio: null,
         audioIntent: false,   // 已经请求过正式播放（用于解除手势解锁的暂停动作）
         audioActive: false,   // 音乐确实在播放
-        audioReloaded: false, // 播放失败后是否已经重新加载过一次音频
-        audioSwapped: false,  // 当前曲目不可用时是否已自动切换过
         audioHolders: null,   // 正在答题、把音乐暂停住的玩家
         config
       };
@@ -112,17 +110,12 @@
           const cached = window.AppAudio && window.AppAudio.cache && window.AppAudio.cache[song.audioUrl];
           if (cached) {
             state.audio = cached;
-            // 上一次加载失败（GitHub Pages 偶尔会掐断连接）时重新拉一次，否则这个元素会一直是错误状态
-            try {
-              if (cached.error || cached.networkState === 3) cached.load();
-            } catch (e) {}
+            try { cached.pause(); cached.currentTime = 0; cached.volume = 1; } catch (e) {}
             if (!cached._mpbErrBound) {
               cached._mpbErrBound = true;
               cached.addEventListener("error", () => {
                 const err = cached.error;
                 console.warn("[音乐] 加载失败 code=", err && err.code, "url=", song.audioUrl);
-                // 这首曲目在线上拉不下来/格式不支持：自动换一首能播的
-                if (this.state && this.state.audio === cached) this._swapToPlayableAudio();
               });
             }
           } else {
@@ -212,55 +205,13 @@
           if (err && err.name === "AbortError") { begin(); return; }
           console.warn("[音乐] 播放被拒绝：", err && err.name, err && err.message, "url=", s.song && s.song.audioUrl);
           s.audioActive = false;
-          // 这首曲目本身没拉到/解不了码（线上偶发）：直接换一首能播的
-          if (err && err.name === "NotSupportedError" && this._swapToPlayableAudio()) { begin(); return; }
           // 被拦截时等下一次触碰（新的用户手势）自动重试，不吃掉开局
           this._retryAudioOnGesture();
-          // 加载中断/格式错误：重新拉一次再试
-          if (!s.audioReloaded) {
-            s.audioReloaded = true;
-            setTimeout(() => {
-              if (this.state !== s || !s.audio) return;
-              try { s.audio.load(); } catch (e) {}
-              this._startAudio();
-            }, 800);
-          }
           begin();
         });
       } else { s.audioActive = true; begin(); }
       // 兜底：play() 迟迟不返回也不让游戏卡在「正在加载音乐…」
       setTimeout(begin, 3000);
-    },
-
-    // 当前曲目加载/解码失败时，自动换成另一首「预加载里已就绪且没报错」的曲目，
-    // 保证线上（GitHub Pages 偶发断连）也一定有背景音乐
-    _altAudioUrl() {
-      const s = this.state;
-      const cache = (window.AppAudio && window.AppAudio.cache) || {};
-      const cur = s && s.song && s.song.audioUrl;
-      const keys = Object.keys(cache);
-      for (let i = 0; i < keys.length; i++) {
-        const u = keys[i];
-        if (u === cur) continue;
-        const el = cache[u];
-        if (el && !el.error && el.networkState !== 3 && el.readyState >= 2) return u;
-      }
-      return null;
-    },
-
-    _swapToPlayableAudio() {
-      const s = this.state;
-      if (!s || s.audioSwapped) return false;
-      const url = this._altAudioUrl();
-      if (!url) return false;
-      s.audioSwapped = true;
-      const el = window.AppAudio.cache[url];
-      s.audio = el;
-      s.audioIntent = true;
-      try { el.currentTime = 0; el.volume = 1; } catch (e) {}
-      console.warn("[音乐] 当前曲目不可用，已自动切换为：", url);
-      this._startAudio();
-      return true;
     },
 
     // 正式起播：成功才算「音乐在跑」；失败则等下一次触碰自动重试（不打扰玩家）
@@ -279,8 +230,6 @@
         }, (err) => {
           // 自己主动暂停（答题暂停音乐）导致的 AbortError 不算被拦截
           if (err && err.name === "AbortError") return;
-          // 曲目本身不可用时换一首
-          if (err && err.name === "NotSupportedError" && this._swapToPlayableAudio()) return;
           console.warn("[音乐] 播放被拒绝：", err && err.name, err && err.message, "url=", s.song && s.song.audioUrl);
           s.audioActive = false;
           this._retryAudioOnGesture();
@@ -302,7 +251,6 @@
       };
       document.addEventListener("pointerdown", retry, true);
       document.addEventListener("touchstart", retry, true);
-      document.addEventListener("keydown", retry, true);
       s.audioRetryHandler = retry;
     },
 
