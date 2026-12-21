@@ -32,19 +32,62 @@
     speed: 4
   };
 
-  // 只读时长用于曲目列表显示，不预加载音频本体（音乐在点「开始」时直接播放）
+  // 打开网页即预加载：顺便读真实时长，并缓存音频元素，开局时直接复用已缓冲好的那一个。
+  // 注意顺序——先加载「当前曲目」，加载完再一首一首补其它曲目。
+  // GitHub Pages 上并行拉 4 个 5MB 文件容易被 CDN 掐断连接（ERR_CONNECTION_CLOSED），
+  // 结果反而是真正要播的那首没缓冲、点开始没声音。
+  const audioCache = {};
+  function cachedAudio(url) {
+    let el = audioCache[url];
+    if (el) return el;
+    el = new Audio();
+    el.preload = "auto";
+    el.src = url;
+    audioCache[url] = el;
+    return el;
+  }
+  function preloadOne(url) {
+    return new Promise(resolve => {
+      const el = cachedAudio(url);
+      if (!el) { resolve(); return; }
+      if (el.readyState >= 3) { resolve(); return; }
+      let done = false;
+      const fin = () => {
+        if (done) return;
+        done = true;
+        el.removeEventListener("canplay", fin);
+        el.removeEventListener("loadedmetadata", fin);
+        el.removeEventListener("error", fin);
+        resolve();
+      };
+      el.addEventListener("canplay", fin);
+      el.addEventListener("loadedmetadata", fin);
+      el.addEventListener("error", fin);
+      setTimeout(fin, 20000);
+      el.load();
+    });
+  }
   DEFAULT_SONGS.forEach(song => {
     if (!song.audioUrl) return;
-    try {
-      const probe = new Audio();
-      probe.preload = "metadata";
-      probe.addEventListener("loadedmetadata", () => {
-        if (isFinite(probe.duration) && probe.duration > 0) song.duration = Math.round(probe.duration);
-      });
-      probe.src = song.audioUrl;
-      probe.load();
-    } catch (e) {}
+    const el = cachedAudio(song.audioUrl);
+    el.addEventListener("loadedmetadata", () => {
+      if (isFinite(el.duration) && el.duration > 0) {
+        song.duration = Math.round(el.duration);
+      }
+    });
   });
+  // 当前曲目优先，其余依次后台补齐
+  preloadOne(state.song.audioUrl).then(() => {
+    const rest = DEFAULT_SONGS.filter(s => s.audioUrl && s.audioUrl !== state.song.audioUrl);
+    const next = () => {
+      const s = rest.shift();
+      if (!s) return;
+      preloadOne(s.audioUrl).then(next, next);
+    };
+    next();
+  });
+  // 供 Game.start 复用预加载好的音频元素
+  window.AppAudio = { cache: audioCache };
 
   const $ = (id) => document.getElementById(id);
 
