@@ -32,7 +32,6 @@
         totalMiss: 0,
         newWrong: [],
         audio: null,
-        audioIntent: false,   // 已经请求过正式播放（用于解除手势解锁的暂停动作）
         audioActive: false,   // 音乐确实在播放
         audioHolders: null,   // 正在答题、把音乐暂停住的玩家
         config
@@ -96,23 +95,11 @@
         state.players.forEach(p => { p.engine.autoSpawn = false; });
       }
 
-      // 准备音频（旋律模式下作为出块与音画同步的时间基准）
-      if (song.audioUrl) {
-        try {
-          state.audio = new Audio(song.audioUrl);
-          state.audio.preload = "auto";
-          state.audio.setAttribute("playsinline", "");
-          // 音频文件 404 / 格式不支持时打到控制台，便于排查
-          state.audio.addEventListener("error", () => {
-            const err = state.audio && state.audio.error;
-            console.warn("[音乐] 加载失败 code=", err && err.code, "url=", song.audioUrl);
-          });
-        } catch (e) {}
-      }
-      // 此刻还在用户点击「开始」的手势里：先静音解锁一次。
-      // 手机浏览器只允许在手势内起播，等旋律分析完（fetch + 解码，数秒后）再 play
-      // 就会被拦截，表现就是「音乐有时有、有时没有」。
-      this._unlockAudio(state);
+      // 音乐：点「开始」就是点「播放」。页面打开时就建好的全局播放器（AppAudio.el）
+      // 在这里直接 play()，不做任何「先加载再开局」的等待。
+      this._playMusic(state, song);
+      // 关卡时长取音乐真实长度（拿不到时先用兜底值，读到元数据后立刻修正）
+      this._syncDuration(state, song);
 
       const startAll = () => {
         state.players.forEach(p => p.engine.start());
@@ -120,11 +107,7 @@
         // 竞技：启动两侧交替出块调度器
         if (state.mode === "versus") this._startAlternatingSpawn(state);
       };
-
-      // 简化：不再按音乐旋律生成谱面，一律随机出块。
-      // 引擎默认 autoSpawn=true / steadySpeed=false，即按难度随机下落方块；
-      // 有音乐时仍走「缓冲就绪后起播」的流程，音乐只作背景，不参与出块。
-      this._startWhenAudioReady(startAll);
+      startAll();
     },
 
     // 双人竞技：两侧共用一个「交替出块」调度器——每个节拍只给一侧生成方块，
@@ -161,141 +144,94 @@
       tick();
     },
 
-    // 等音乐缓冲好再开局：显示「正在加载音乐…」，就绪后起播并回调
-    _startWhenAudioReady(onReady, onAudioFail) {
-      if (!this.state || !this.state.audio) { this._loadingOverlay(false); onReady(); return; }
-      this._loadingOverlay(true, "正在加载音乐…");
-      this._ensureAudioReady().then(() => {
-        if (!this.state) return;
-        this._loadingOverlay(false);
-        this._startAudio(onAudioFail);
-        onReady();
-      });
-    },
-
-    // 等待音频缓冲到「可连续播放」（整首缓冲完或浏览器判定 canplaythrough），
-    // 超时则用当前已缓冲的部分继续，保证不会一直卡在加载页
-    _ensureAudioReady(timeout) {
-      const s = this.state;
-      const audio = s && s.audio;
-      if (!audio) return Promise.resolve(false);
-      const bufferedEnough = () => {
-        try {
-          const d = audio.duration;
-          if (!isFinite(d) || d <= 0) return false;
-          for (let i = 0; i < audio.buffered.length; i++) {
-            if (audio.buffered.end(i) >= d - 0.5) return true;
-          }
-        } catch (e) {}
-        return false;
-      };
-      if (bufferedEnough() || audio.readyState >= 4) return Promise.resolve(true);
-      return new Promise(resolve => {
-        let done = false;
-        const finish = (ok) => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          audio.removeEventListener("canplaythrough", onReady);
-          audio.removeEventListener("progress", onReady);
-          audio.removeEventListener("error", onError);
-          resolve(ok);
-        };
-        const onReady = () => { if (bufferedEnough() || audio.readyState >= 3) finish(true); };
-        const onError = () => finish(false);
-        const timer = setTimeout(() => finish(audio.readyState >= 2), timeout || 12000);
-        audio.addEventListener("canplaythrough", onReady);
-        audio.addEventListener("progress", onReady);
-        audio.addEventListener("error", onError);
-      });
-    },
-
-    // 借用「开始」点击手势先静音起播一次再暂停：解锁后异步 play() 才不会被手机浏览器拦截
-    _unlockAudio(state) {
-      const audio = state.audio;
-      if (!audio) return;
-      const restore = () => { try { audio.volume = 1; } catch (e) {} };
+    // 点「开始」即播放：复用全局播放器，换 src 后直接 play()，不等加载
+    _playMusic(state, song) {
+      const a = window.AppAudio && window.AppAudio.el;
+      if (!a || !song || !song.audioUrl) return;
+      state.audio = a;
       try {
-        audio.volume = 0;
-        const ret = audio.play();
-        const done = () => {
-          // 旋律分析比解锁更快时，游戏可能已经在放了，此时不能再暂停
-          if (state.audioIntent) { restore(); return; }
-          try { audio.pause(); audio.currentTime = 0; } catch (e) {}
-          restore();
-        };
-        if (ret && ret.then) {
-          ret.then(done, (err) => {
-            console.warn("[音乐] 手势解锁失败：", err && err.name, err && err.message);
-            restore();
-          });
-        } else done();
-        // 兜底：play() 的 Promise 迟迟不返回时也不能让音量一直停在 0（否则整局没有声音）
-        setTimeout(restore, 1500);
-      } catch (e) { restore(); }
-    },
-
-    // 正式起播：成功才算「音乐在跑」；失败则等下一次触碰自动重试（不打扰玩家）
-    _startAudio(onFail) {
-      const s = this.state;
-      if (!s || !s.audio) return;
-      s.audioIntent = true;
-      let ret = null;
-      try { ret = s.audio.play(); } catch (e) {
-        console.warn("[音乐] play() 抛错：", e && e.name, e && e.message);
-        ret = null;
+        const want = new URL(song.audioUrl, location.href).href;
+        if (a.src !== want) a.src = song.audioUrl;   // 选歌时通常已经设好
+        a.volume = 1;
+        a.currentTime = 0;
+      } catch (e) {}
+      if (!a._mpbBound) {
+        a._mpbBound = true;
+        a.addEventListener("playing", () => { if (this.state) this.state.audioActive = true; });
+        a.addEventListener("error", () => {
+          const err = a.error;
+          console.warn("[音乐] 加载失败 code=", err && err.code, "src=", a.currentSrc);
+          if (this.state) this.state.audioActive = false;
+        });
       }
+      let ret = null;
+      try { ret = a.play(); } catch (e) { ret = null; }
       if (ret && ret.then) {
         ret.then(() => {
-          s.audioActive = true;
+          state.audioActive = true;
         }, (err) => {
-          console.warn("[音乐] 播放被拒绝：", err && err.name, err && err.message, "url=", s.song && s.song.audioUrl);
-          s.audioActive = false;
+          if (err && err.name === "AbortError") return;   // 自己暂停（答题）造成的，不算被拦截
+          console.warn("[音乐] 播放被拦截：", err && err.name);
+          state.audioActive = false;
           this._retryAudioOnGesture();
-          onFail && onFail();
         });
       } else {
-        s.audioActive = true;
+        state.audioActive = true;
       }
     },
 
-    // 手机浏览器拦截播放时：下一次触碰就是新的手势，自动重试起播
+    // 关卡时长 = 音乐真实时长；元数据没就绪时先兜底，读到后马上修正（不影响已开始的下落）
+    _syncDuration(state, song) {
+      const a = window.AppAudio && window.AppAudio.el;
+      const apply = (d) => {
+        if (this.state !== state || !isFinite(d) || d <= 0) return;
+        state.duration = d;
+        state.players.forEach(p => { p.engine.duration = d; });
+      };
+      if (a && isFinite(a.duration) && a.duration > 0) { apply(a.duration); return; }
+      if (a) {
+        const onMeta = () => apply(a.duration);
+        a.addEventListener("loadedmetadata", onMeta);
+        setTimeout(() => a.removeEventListener("loadedmetadata", onMeta), 15000);
+      }
+      if (!state.duration || !isFinite(state.duration) || state.duration <= 0) {
+        apply((song && song.duration) || 90);
+      }
+    },
+
+    // 手机浏览器拦截播放时：下一次触碰就是新的用户手势，自动重试
     _retryAudioOnGesture() {
       const s = this.state;
       if (!s || s.audioRetryHandler) return;
       const retry = () => {
         const cur = this.state;
-        if (!cur || cur.audioActive) return;
-        this._startAudio();
+        if (!cur || !cur.audio || cur.audioActive) return;
+        const p = cur.audio.play();
+        if (p && p.catch) p.catch(() => {});
       };
       document.addEventListener("pointerdown", retry, true);
       document.addEventListener("touchstart", retry, true);
+      document.addEventListener("keydown", retry, true);
       s.audioRetryHandler = retry;
     },
 
-    // 答题时暂停音乐：按玩家登记，避免两人同时答题时先答完的一方把音乐放起来
+    // 答题时暂停音乐：按玩家登记，两人同时答题时不会有一方先答完就把音乐放起来
     _holdAudio(label) {
       const s = this.state;
-      if (!s || !s.audio || !s.audioActive) return false;
-      // 竞技模式永不暂停音乐：旋律模式下音乐是两边共用的出块时钟，
-      // 一方答题就暂停会让另一方等不到新方块、被迫连判失误 → 两人都卡在弹题里。
-      // 这里只暂停失误方自己的引擎即可。
-      if (s.mode === "versus") return false;
+      if (!s || !s.audio) return false;
       s.audioHolders = s.audioHolders || new Set();
       s.audioHolders.add(label);
-      s.audio.pause();
+      try { if (!s.audio.paused) s.audio.pause(); } catch (e) {}
       return true;
     },
 
-    // 答题结束恢复音乐：仍有玩家在答题就保持暂停
+    // 答题结束恢复音乐：仍有人在答题就保持暂停
     _releaseAudio(label) {
       const s = this.state;
       if (!s || !s.audio || !s.audioHolders || !s.audioHolders.has(label)) return;
       s.audioHolders.delete(label);
       if (s.audioHolders.size) return;
-      if (!s.audioActive) return;
-      // 在点击「开始」的手势里起播才不会被拦截
-      this._startAudio();
+      try { const p = s.audio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
     },
 
     // 让弹奏页高度等于「真实可视高度」：手机浏览器地址栏/底部工具栏会让 100vh 偏大，
@@ -316,25 +252,6 @@
         window.visualViewport.addEventListener("scroll", apply);
       }
     },
-
-    // 分析/加载遮罩
-    _loadingOverlay(show, text) {
-      const playArea = document.getElementById("playArea");
-      if (!playArea) return;
-      let el = document.getElementById("melodyLoad");
-      if (show) {
-        if (!el) {
-          el = document.createElement("div");
-          el.id = "melodyLoad";
-          el.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.78);z-index:30;font-weight:700;color:#6a4a9a;font-size:15px;text-align:center;padding:20px";
-          playArea.appendChild(el);
-        }
-        el.textContent = text || "加载中…";
-      } else if (el) {
-        el.remove();
-      }
-    },
-
 
     _updateStats() {
       const s = this.state;
@@ -453,10 +370,11 @@
       s.spawnStopped = true;
       if (s.spawnRAF) { cancelAnimationFrame(s.spawnRAF); s.spawnRAF = 0; }
       s.players.forEach(p => { p.engine.unbind(); p.engine.stop(); });
-      if (s.audio) { s.audio.pause(); s.audio = null; }
+      if (s.audio) { try { s.audio.pause(); s.audio.currentTime = 0; } catch (e) {} s.audio = null; }
       if (s.audioRetryHandler) {
         document.removeEventListener("pointerdown", s.audioRetryHandler, true);
         document.removeEventListener("touchstart", s.audioRetryHandler, true);
+        document.removeEventListener("keydown", s.audioRetryHandler, true);
         s.audioRetryHandler = null;
       }
       this.state = null;

@@ -8,6 +8,15 @@
     { id: "wait-for-me", name: "🎵 Wait For Me", duration: 240, audioUrl: "wait%20for%20me.mp3", level: 1 }
   ];
 
+  // 全局唯一音频元素（和首页播放器一个思路）：页面打开就建好，点「开始游戏」时只 play()
+  const player = new Audio();
+  player.preload = "metadata";
+  player.setAttribute("playsinline", "");
+  window.AppAudio = { el: player };
+
+  // 本次会话的候选曲目：内置 4 首 + 导入的本地文件（刷新即失效，和首页播放器一致）
+  const songs = DEFAULT_SONGS.slice();
+
   // 判断当前设备/浏览器能否播放该音频（iOS Safari 不支持 Ogg Vorbis）
   function mimeOf(url) {
     const u = (url || "").toLowerCase();
@@ -28,19 +37,28 @@
     mode: "single",
     bankKey: "cet4",
     // 默认选第一首「当前设备能播放」的曲目，避免手机(iOS)默认落到不支持的 .ogg 上导致没歌
-    song: DEFAULT_SONGS.find(s => s.audioUrl && canPlaySong(s.audioUrl)) || DEFAULT_SONGS[0],
+    song: songs.find(s => s.audioUrl && canPlaySong(s.audioUrl)) || songs[0],
     speed: 4
   };
 
-  // 读取内置音乐的真实时长，避免硬编码与文件实际不符
-  DEFAULT_SONGS.forEach(song => {
+  // 默认曲目先挂到播放器上（只读元数据）：点「开始」时直接 play() 即可
+  if (state.song && state.song.audioUrl) {
+    try { player.src = state.song.audioUrl; } catch (e) {}
+  }
+
+  // 读取真实时长（只拉文件头，不下载音乐本体）
+  songs.forEach(song => {
+    if (!song.audioUrl) return;
     try {
-      const probe = new Audio(song.audioUrl);
+      const probe = new Audio();
+      probe.preload = "metadata";
       probe.addEventListener("loadedmetadata", () => {
         if (isFinite(probe.duration) && probe.duration > 0) {
           song.duration = Math.round(probe.duration);
         }
       });
+      probe.src = song.audioUrl;
+      probe.load();
     } catch (e) {}
   });
 
@@ -86,14 +104,12 @@
     window.Game.start({ mode: state.mode || "single", bankKey: state.bankKey, song: state.song, speed: state.speed });
   };
 
-  // 曲目页
+  // 曲目页：候选 = 内置曲目 + 本次会话导入的歌（和首页播放器的候选逻辑一致）
   function renderSongs() {
     const list = $("songList");
     list.innerHTML = "";
-    const custom = window.Storage.getSongs();
-    const all = DEFAULT_SONGS.concat(custom);
     const progress = window.Storage.getProgress();
-    all.forEach(song => {
+    songs.forEach(song => {
       const div = document.createElement("div");
       div.className = "song-item";
       const passed = progress[song.id] && progress[song.id].passed;
@@ -102,7 +118,7 @@
       div.innerHTML = `
         <div class="info">
           <span class="name">${song.name} ${passed ? "✅" : ""}${selected ? '<span class="cur-badge">✓ 当前</span>' : ""}</span>
-          <span class="meta">时长 ${song.duration}s · ${song.audioUrl ? (canPlaySong(song.audioUrl) ? "🎵 有音乐" : "⚠️ 当前设备不支持此格式") : "无音乐"}</span>
+          <span class="meta">时长 ${song.duration ? song.duration + "s" : "读取中"} · ${song.audioUrl ? (canPlaySong(song.audioUrl) ? "🎵 有音乐" : "⚠️ 当前设备不支持此格式") : "无音乐"}</span>
         </div>
         <button class="btn ${selected ? "ghost" : "blue"}" style="padding:6px 14px;font-size:13px">${selected ? "✓ 已选" : "选择"}</button>`;
       div.querySelector("button").onclick = () => {
@@ -110,6 +126,10 @@
           alert("当前设备/浏览器无法播放该音频格式（如 iOS 不支持 .ogg），请换用其它曲目。");
         }
         state.song = song;
+        // 选定即把该曲挂到全局播放器上（只读元数据，不出声），点「开始游戏」时直接 play()
+        if (song.audioUrl) {
+          try { player.src = song.audioUrl; } catch (e) {}
+        }
         show("homePage");
       };
       list.appendChild(div);
@@ -141,19 +161,29 @@
   $("wrongBackBtn").onclick = () => show("homePage");
   $("wrongClearBtn").onclick = () => { if (confirm("确认清空错题本？")) { window.Storage.clearWrong(); renderWrong(); } };
 
-  // 导入 MP3
+  // 导入 MP3：只加入本次会话的候选列表（和首页播放器一样，刷新后失效）
   $("importBtn").onclick = () => $("fileInput").click();
   $("fileInput").onchange = (e) => {
     const file = e.target.files[0];
+    e.target.value = "";
     if (!file) return;
     const url = URL.createObjectURL(file);
-    const audio = new Audio(url);
-    audio.onloadedmetadata = () => {
+    const probe = new Audio(url);
+    probe.onloadedmetadata = () => {
       const name = file.name.replace(/\.[^.]+$/, "");
-      const song = window.Storage.addSong({ name: "🎵 " + name, duration: Math.round(audio.duration), audioUrl: url, level: 0 });
-      alert("已导入：" + song.name + "（" + song.duration + "s）");
+      const song = {
+        id: "song_" + Date.now(),
+        name: "🎵 " + name,
+        duration: isFinite(probe.duration) ? Math.round(probe.duration) : 90,
+        audioUrl: url,
+        level: 0
+      };
+      songs.push(song);
+      state.song = song;
+      try { player.src = url; } catch (err) {}
+      alert("已导入：" + song.name + "（" + song.duration + "s），已设为当前曲目");
     };
-    audio.onerror = () => alert("无法读取该音频文件");
+    probe.onerror = () => alert("无法读取该音频文件");
   };
 
   // 游戏内退出/重试/返回
